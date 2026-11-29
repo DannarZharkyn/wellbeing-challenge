@@ -93,6 +93,18 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
             : [],
         );
         return;
+      case 'get_individual_competition_leaderboard':
+        await fulfillJson(route, [
+          {
+            rank: 1,
+            participant_id: profileId,
+            display_name: 'Avery Tester',
+            points: state.completed ? 50 : 0,
+            completed_count: state.completed ? 1 : 0,
+            is_current_student: true,
+          },
+        ]);
+        return;
       case 'get_competition_join_preview':
         await fulfillJson(route, [
           {
@@ -183,7 +195,24 @@ test('a new student registers, joins a challenge, and completes an activity', as
     page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   await expect.poll(fitsViewport).toBe(true);
   await page.getByRole('button', { name: /Discover challenges/ }).click();
-  await expect(page.getByText('Playwright Wellbeing Challenge')).toBeVisible();
+  await expect(
+    page.getByText('Playwright Wellbeing Challenge').filter({ visible: true }),
+  ).toBeVisible();
+
+  const mobileNav = page.locator('.mobile-nav');
+  await mobileNav.getByRole('button', { name: 'Ranking' }).click();
+  const rankingHeading = page.getByRole('heading', {
+    name: 'Ranking',
+    exact: true,
+    includeHidden: true,
+  });
+  await rankingHeading.evaluate((heading) => heading.setAttribute('data-test-retained', 'true'));
+  await mobileNav.getByRole('button', { name: 'Challenges' }).click();
+  await expect(rankingHeading).toBeHidden();
+  await mobileNav.getByRole('button', { name: 'Ranking' }).click();
+  await expect(rankingHeading).toBeVisible();
+  await expect(rankingHeading).toHaveAttribute('data-test-retained', 'true');
+  await mobileNav.getByRole('button', { name: 'Home' }).click();
 
   await page.getByRole('button', { name: 'View & Join' }).click();
   await expect(
@@ -223,14 +252,15 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(page.getByText('Activity time complete')).toBeVisible();
   await page.getByRole('button', { name: 'Finish activity' }).click();
 
-  await expect(page.getByText('100%')).toBeVisible();
+  await expect(page.locator('.competition-detail').getByText('100%')).toBeVisible();
   await expect(page.getByText('Everything is completed!')).toBeVisible();
   await page.getByRole('button', { name: /Completed/ }).click();
   await expect(page.getByText(/Completed Nov 18, 2026/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Profile' }).last().click();
   await expect(page).toHaveURL('/profile');
-  await expect(page.getByText('50', { exact: true })).toBeVisible();
-  await expect(page.getByText('Points', { exact: true })).toBeVisible();
-  await expect(page.getByText('1', { exact: true })).toHaveCount(2);
+  const profileStats = page.locator('.student-profile-stats');
+  await expect(profileStats.getByText('50', { exact: true })).toBeVisible();
+  await expect(profileStats.getByText('Points', { exact: true })).toBeVisible();
+  await expect(profileStats.getByText('1', { exact: true })).toHaveCount(2);
 });
