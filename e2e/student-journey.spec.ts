@@ -170,7 +170,8 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.getByRole('checkbox').check();
   await continueButton.click();
 
-  await expect(page.getByRole('heading', { name: 'Welcome, Avery!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'How you feel matters.' })).toBeVisible();
+  await page.getByRole('button', { name: /Discover challenges/ }).click();
   await expect(page.getByText('Playwright Wellbeing Challenge')).toBeVisible();
 
   await page.getByRole('button', { name: 'View & Join' }).click();
