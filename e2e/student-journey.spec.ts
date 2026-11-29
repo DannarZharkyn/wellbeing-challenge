@@ -183,7 +183,20 @@ test('a new student registers, joins a challenge, and completes an activity', as
     page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   await expect.poll(fitsViewport).toBe(true);
   await page.getByRole('button', { name: /Discover challenges/ }).click();
-  await expect(page.getByText('Playwright Wellbeing Challenge')).toBeVisible();
+  await expect(
+    page.getByText('Playwright Wellbeing Challenge').filter({ visible: true }),
+  ).toBeVisible();
+
+  const mobileNav = page.locator('.mobile-nav');
+  await mobileNav.getByRole('button', { name: 'Ranking' }).click();
+  const rankingHeading = page.getByRole('heading', { name: 'Ranking', includeHidden: true });
+  await rankingHeading.evaluate((heading) => heading.setAttribute('data-test-retained', 'true'));
+  await mobileNav.getByRole('button', { name: 'Challenges' }).click();
+  await expect(rankingHeading).toBeHidden();
+  await mobileNav.getByRole('button', { name: 'Ranking' }).click();
+  await expect(rankingHeading).toBeVisible();
+  await expect(rankingHeading).toHaveAttribute('data-test-retained', 'true');
+  await mobileNav.getByRole('button', { name: 'Home' }).click();
 
   await page.getByRole('button', { name: 'View & Join' }).click();
   await expect(

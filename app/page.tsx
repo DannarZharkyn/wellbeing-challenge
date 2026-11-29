@@ -167,6 +167,7 @@ export default function StudentPlatform() {
   const [activityCache, setActivityCache] = useState<ActivityCache>({});
   const [teamCache, setTeamCache] = useState<TeamCache>({});
   const [tab, setTab] = useState<StudentTab>('Home');
+  const [rankingVisited, setRankingVisited] = useState(false);
   const [selected, setSelected] = useState<Competition | null>(null);
   const [routeCompetitionId, setRouteCompetitionId] = useState<string | null>(null);
   const [joinPreview, setJoinPreview] = useState<Competition | null>(null);
@@ -183,6 +184,7 @@ export default function StudentPlatform() {
           ? 'Profile'
           : 'Home';
     setTab(routeTab);
+    if (routeTab === 'Ranking') setRankingVisited(true);
     setRouteCompetitionId(detailId);
     if (detailId) localStorage.setItem(studentCompetitionKey, detailId);
     else setSelected(null);
@@ -422,6 +424,7 @@ export default function StudentPlatform() {
       savedCompetition ? `/challenges/${savedCompetition.id}` : tabPaths[value],
     );
     setTab(value);
+    if (value === 'Ranking') setRankingVisited(true);
     setRouteCompetitionId(savedCompetition?.id ?? null);
     setSelected(savedCompetition ?? null);
     window.scrollTo(0, 0);
@@ -441,6 +444,7 @@ export default function StudentPlatform() {
     localStorage.removeItem(studentCompetitionKey);
   }
   function logOut() {
+    setRankingVisited(false);
     localStorage.removeItem(profileKey);
     localStorage.removeItem(studentTabKey);
     localStorage.removeItem(studentCompetitionKey);
@@ -503,7 +507,21 @@ export default function StudentPlatform() {
           <div hidden={tab !== 'Profile' || Boolean(selected)}>
             <Profile profile={profile} joined={joined} onLogOut={logOut} />
           </div>
-          {selected ? (
+          <div hidden={tab !== 'My Challenges' || Boolean(selected)}>
+            <Challenges
+              joined={joined}
+              available={available}
+              onOpen={openCompetition}
+              onJoin={setJoinPreview}
+              onCode={() => setCodeOpen(true)}
+            />
+          </div>
+          {rankingVisited && (
+            <div hidden={tab !== 'Ranking' || Boolean(selected)}>
+              <Ranking profile={profile} joined={joined} />
+            </div>
+          )}
+          {selected && (
             <CompetitionDetail
               competition={selected}
               profile={profile}
@@ -522,19 +540,6 @@ export default function StudentPlatform() {
                 applyCompletion(selected.id, activityId, progress)
               }
             />
-          ) : (
-            <>
-              {tab === 'My Challenges' && (
-                <Challenges
-                  joined={joined}
-                  available={available}
-                  onOpen={openCompetition}
-                  onJoin={setJoinPreview}
-                  onCode={() => setCodeOpen(true)}
-                />
-              )}{' '}
-              {tab === 'Ranking' && <Ranking profile={profile} joined={joined} />}{' '}
-            </>
           )}
         </section>
       </div>
@@ -737,7 +742,14 @@ function Home({
         <div className="home-collage">
           {homePhotos.map(([name, alt]) => (
             <div key={name} className={`home-photo home-photo-${name}`}>
-              <Image src={`/home/${name}.jpg`} alt={alt} fill sizes="180px" unoptimized />
+              <Image
+                src={`/home/${name}.jpg`}
+                alt={alt}
+                fill
+                sizes="180px"
+                loading="eager"
+                unoptimized
+              />
             </div>
           ))}
         </div>
@@ -748,6 +760,7 @@ function Home({
           width={2172}
           height={724}
           sizes="(max-width: 430px) 100vw, 430px"
+          loading="eager"
         />
       </section>
       <div className="home-modes">
@@ -1998,7 +2011,8 @@ function Leaderboard({
   loading: boolean;
   error: string;
 }) {
-  if (loading) return <div className="competition-loading">Loading live rankings…</div>;
+  if (loading && !rows.length)
+    return <div className="competition-loading">Loading live rankings…</div>;
   if (error)
     return (
       <div className="library-error">
@@ -2099,7 +2113,7 @@ function Profile({
           alt="BU terrier on a green background"
           width={96}
           height={96}
-          unoptimized
+          loading="eager"
         />
         <div>
           <h2>
