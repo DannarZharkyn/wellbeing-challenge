@@ -16,6 +16,14 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      name: 'iphone-viewport',
+      use: { ...devices['iPhone SE'], browserName: 'chromium' },
+    },
+    {
+      name: 'android-viewport',
+      use: { ...devices['Galaxy S9+'], browserName: 'chromium' },
+    },
   ],
   webServer: {
     command: 'npm run dev',
