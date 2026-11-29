@@ -32,6 +32,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       ...process.env,
+      WELLBEING_BROWSER_TEST: '1',
       NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_playwright_test',
     },

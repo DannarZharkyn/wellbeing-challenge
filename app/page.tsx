@@ -497,6 +497,12 @@ export default function StudentPlatform() {
           <Navigation tab={tab} onChange={navigate} />
         </nav>
         <section className="student-content">
+          <div hidden={tab !== 'Home' || Boolean(selected)}>
+            <Home profile={profile} available={available} onJoin={setJoinPreview} />
+          </div>
+          <div hidden={tab !== 'Profile' || Boolean(selected)}>
+            <Profile profile={profile} joined={joined} onLogOut={logOut} />
+          </div>
           {selected ? (
             <CompetitionDetail
               competition={selected}
@@ -518,9 +524,6 @@ export default function StudentPlatform() {
             />
           ) : (
             <>
-              {tab === 'Home' && (
-                <Home profile={profile} available={available} onJoin={setJoinPreview} />
-              )}{' '}
               {tab === 'My Challenges' && (
                 <Challenges
                   joined={joined}
@@ -531,7 +534,6 @@ export default function StudentPlatform() {
                 />
               )}{' '}
               {tab === 'Ranking' && <Ranking profile={profile} joined={joined} />}{' '}
-              {tab === 'Profile' && <Profile profile={profile} joined={joined} onLogOut={logOut} />}
             </>
           )}
         </section>
