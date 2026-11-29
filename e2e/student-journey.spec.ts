@@ -172,6 +172,13 @@ test('a new student registers, joins a challenge, and completes an activity', as
 
   await expect(page.getByRole('heading', { name: 'How you feel matters.' })).toBeVisible();
   await expect(page).toHaveURL('/');
+  const homePhoto = page.getByAltText('Two students together on campus');
+  await homePhoto.evaluate((photo) => photo.setAttribute('data-test-retained', 'true'));
+  await page.getByRole('button', { name: 'Profile' }).last().click();
+  await expect(homePhoto).toBeHidden();
+  await page.getByRole('button', { name: 'Home' }).last().click();
+  await expect(homePhoto).toBeVisible();
+  await expect(homePhoto).toHaveAttribute('data-test-retained', 'true');
   const fitsViewport = () =>
     page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   await expect.poll(fitsViewport).toBe(true);
