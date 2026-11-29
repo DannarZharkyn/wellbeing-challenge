@@ -334,6 +334,12 @@ export default function StudentPlatform() {
           lastName: capital(input.lastName),
         };
     localStorage.setItem(profileKey, JSON.stringify(next));
+    localStorage.removeItem(studentCompetitionKey);
+    window.history.replaceState({}, '', tabPaths.Home);
+    setTab('Home');
+    setRouteCompetitionId(null);
+    setSelected(null);
+    window.scrollTo(0, 0);
     setCompetitionsReady(false);
     setTermsReady(false);
     setTermsAccepted(false);
@@ -418,6 +424,7 @@ export default function StudentPlatform() {
     setTab(value);
     setRouteCompetitionId(savedCompetition?.id ?? null);
     setSelected(savedCompetition ?? null);
+    window.scrollTo(0, 0);
   }
   function openCompetition(item: Competition) {
     window.history.pushState({}, '', `/challenges/${item.id}`);
@@ -425,6 +432,7 @@ export default function StudentPlatform() {
     setRouteCompetitionId(item.id);
     setSelected(item);
     localStorage.setItem(studentCompetitionKey, item.id);
+    window.scrollTo(0, 0);
   }
   function closeCompetition() {
     window.history.pushState({}, '', tabPaths['My Challenges']);

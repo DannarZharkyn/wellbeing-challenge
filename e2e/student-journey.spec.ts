@@ -155,7 +155,7 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.clock.setFixedTime(new Date('2026-11-18T17:00:00.000Z'));
   await mockStudentBackend(page, state);
 
-  await page.goto('/');
+  await page.goto('/ranking');
 
   await expect(page.getByRole('heading', { name: 'Start your wellbeing journey' })).toBeVisible();
   await page.getByLabel('First name').fill('Avery');
@@ -171,6 +171,10 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await continueButton.click();
 
   await expect(page.getByRole('heading', { name: 'How you feel matters.' })).toBeVisible();
+  await expect(page).toHaveURL('/');
+  const fitsViewport = () =>
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await expect.poll(fitsViewport).toBe(true);
   await page.getByRole('button', { name: /Discover challenges/ }).click();
   await expect(page.getByText('Playwright Wellbeing Challenge')).toBeVisible();
 
@@ -191,12 +195,18 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.getByRole('button', { name: /Playwright Wellbeing Challenge/ }).click();
 
   await expect(page).toHaveURL(`/challenges/${competitionId}`);
+  await expect.poll(fitsViewport).toBe(true);
   const activityCard = page
     .getByRole('heading', { level: 3, name: 'Take a ten-minute mindful walk' })
     .locator('..')
     .locator('..');
   await expect(activityCard).toBeVisible();
-  await activityCard.getByRole('button').click();
+  const activityButton = activityCard.getByRole('button');
+  await activityButton.scrollIntoViewIfNeeded();
+  const activityBounds = await activityButton.boundingBox();
+  const navBounds = await page.locator('.mobile-nav').boundingBox();
+  expect(activityBounds!.y + activityBounds!.height).toBeLessThanOrEqual(navBounds!.y);
+  await activityButton.click();
 
   await expect(
     page.getByRole('heading', { level: 2, name: 'Take a ten-minute mindful walk' }),
