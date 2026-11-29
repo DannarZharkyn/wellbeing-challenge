@@ -201,7 +201,11 @@ test('a new student registers, joins a challenge, and completes an activity', as
 
   const mobileNav = page.locator('.mobile-nav');
   await mobileNav.getByRole('button', { name: 'Ranking' }).click();
-  const rankingHeading = page.getByRole('heading', { name: 'Ranking', includeHidden: true });
+  const rankingHeading = page.getByRole('heading', {
+    name: 'Ranking',
+    exact: true,
+    includeHidden: true,
+  });
   await rankingHeading.evaluate((heading) => heading.setAttribute('data-test-retained', 'true'));
   await mobileNav.getByRole('button', { name: 'Challenges' }).click();
   await expect(rankingHeading).toBeHidden();
