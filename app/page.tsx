@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type Dimension } from './prototype-data';
+import './student-home.css';
 import { DimensionIcon, Icon, Logo } from './ui';
 import { getSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateProfileTotals, calculateProgress } from '../lib/student-progress';
@@ -339,33 +340,6 @@ export default function StudentPlatform() {
     setMessage('');
     setProfile(next);
   }
-  async function updateProfile(input: StudentProfile) {
-    if (!client) return;
-    setMessage('');
-    const { error } = await client.rpc('register_student_profile', {
-      p_profile_id: input.id,
-      p_first_name: input.firstName,
-      p_last_name: input.lastName,
-      p_email: input.email,
-      p_college: input.college,
-    });
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-    const next = {
-      ...input,
-      firstName: capital(input.firstName),
-      lastName: capital(input.lastName),
-    };
-    localStorage.setItem(profileKey, JSON.stringify(next));
-    setProfile(next);
-    if (!profile || input.email.trim().toLowerCase() !== profile.email.trim().toLowerCase()) {
-      setTermsAccepted(false);
-      setTermsReady(false);
-    }
-    setMessage('Profile updated');
-  }
   async function acceptParticipantTerms() {
     if (!client || !profile) return;
     setMessage('');
@@ -494,7 +468,13 @@ export default function StudentPlatform() {
     );
   const initials = `${profile.firstName[0]}${profile.lastName[0]}`.toUpperCase();
   return (
-    <main className="student-app">
+    <main
+      className={
+        tab === 'Home' || tab === 'Profile' || tab === 'Ranking' || tab === 'My Challenges'
+          ? 'student-app student-home-shell'
+          : 'student-app'
+      }
+    >
       <header className="student-header">
         <Logo />
         <div className="student-header-actions">
@@ -531,13 +511,7 @@ export default function StudentPlatform() {
           ) : (
             <>
               {tab === 'Home' && (
-                <Home
-                  profile={profile}
-                  joined={joined}
-                  available={available}
-                  onExplore={() => navigate('My Challenges')}
-                  onJoin={setJoinPreview}
-                />
+                <Home profile={profile} available={available} onJoin={setJoinPreview} />
               )}{' '}
               {tab === 'My Challenges' && (
                 <Challenges
@@ -549,14 +523,7 @@ export default function StudentPlatform() {
                 />
               )}{' '}
               {tab === 'Ranking' && <Ranking profile={profile} joined={joined} />}{' '}
-              {tab === 'Profile' && (
-                <Profile
-                  profile={profile}
-                  joined={joined}
-                  onSave={updateProfile}
-                  onLogOut={logOut}
-                />
-              )}
+              {tab === 'Profile' && <Profile profile={profile} joined={joined} onLogOut={logOut} />}
             </>
           )}
         </section>
@@ -721,59 +688,104 @@ function RegistrationScreen({
   );
 }
 
+const homeDimensions: Dimension[] = [
+  'Emotional',
+  'Physical',
+  'Social',
+  'Environmental',
+  'Financial',
+  'Intellectual',
+  'Spiritual',
+];
+
+const homePhotos = [
+  ['friends', 'Two students together on campus'],
+  ['crafts', 'Students painting stones at a wellbeing event'],
+  ['event', 'Three participants at a campus event'],
+  ['volunteers', 'A group volunteering together'],
+];
+
 function Home({
   profile,
-  joined,
   available,
-  onExplore,
   onJoin,
 }: {
   profile: StudentProfile;
-  joined: Competition[];
   available: Competition[];
-  onExplore: () => void;
   onJoin: (item: Competition) => void;
 }) {
+  const [discoverOpen, setDiscoverOpen] = useState(false);
   return (
-    <div className="student-page">
-      <div className="welcome-card">
-        <div>
-          <span>WELCOME</span>
-          <h1>Welcome, {profile.firstName}!</h1>
-          <p>
-            {joined.length
-              ? 'Your challenges and progress are ready when you are.'
-              : 'Find a challenge that feels right for you.'}
-          </p>
+    <div className="student-page student-home">
+      <section className="home-hero">
+        <div className="home-intro">
+          <p>Welcome, {profile.firstName}!</p>
+          <h1>
+            How you feel <em>matters.</em>
+          </h1>
+        </div>
+        <div className="home-collage">
+          {homePhotos.map(([name, alt]) => (
+            <div key={name} className={`home-photo home-photo-${name}`}>
+              <Image src={`/home/${name}.jpg`} alt={alt} fill sizes="180px" unoptimized />
+            </div>
+          ))}
         </div>
         <Image
-          src="/terrier-mascot-v2.png"
-          alt="Friendly Boston Terrier mascot"
-          width={1213}
-          height={1296}
-          priority
-          unoptimized
+          className="home-mascot-ribbon"
+          src="/home/terrier-ribbon.png"
+          alt=""
+          width={2172}
+          height={724}
+          sizes="(max-width: 430px) 100vw, 430px"
         />
-      </div>
-      <section className="daily-quote">
-        <Icon name="spark" />
-        <div>
-          <span>THOUGHT FOR TODAY</span>
-          <p>Small steps still move you forward.</p>
-        </div>
       </section>
-      {!joined.length && (
-        <section className="student-empty-home">
-          <Icon name="target" />
-          <h2>You&apos;re not participating in any challenges yet.</h2>
-          <p>Explore available challenges and get started!</p>
-          <button className="primary-button" onClick={onExplore}>
-            Explore Challenges
-          </button>
+      <div className="home-modes">
+        <section>
+          <Icon name="users" />
+          <h2>Team challenges</h2>
+          <p>Team up with friends, your department, or a club and earn points together.</p>
         </section>
-      )}
-      <SectionHeading title="Discover challenges" subtitle="Available individual competitions" />
-      <AvailableList items={available} onJoin={onJoin} />
+        <section>
+          <Icon name="user" />
+          <h2>Individual challenges</h2>
+          <p>Complete wellbeing activities at your own pace and build healthy habits.</p>
+        </section>
+      </div>
+      <button
+        type="button"
+        className="home-discover"
+        aria-expanded={discoverOpen}
+        aria-controls="home-available"
+        onClick={() => setDiscoverOpen(!discoverOpen)}
+      >
+        <span>
+          <strong>Discover challenges</strong>
+          <small>Explore current challenges and track your progress.</small>
+        </span>
+        <Image
+          className="home-discover-mark"
+          src="/home/discover-trophy.png"
+          alt=""
+          width={1448}
+          height={1086}
+          sizes="110px"
+        />
+      </button>
+      <div id="home-available" hidden={!discoverOpen}>
+        {discoverOpen && <AvailableList items={available} onJoin={onJoin} />}
+      </div>
+      <section className="home-dimensions">
+        <h2>7 Dimensions of Wellbeing</h2>
+        <ul>
+          {homeDimensions.map((dimension) => (
+            <li key={dimension}>
+              <DimensionIcon dimension={dimension} />
+              <span>{dimension === 'Spiritual' ? 'Purpose' : dimension}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
@@ -833,7 +845,7 @@ function Challenges({
   const current = joined.filter((item) => item.status.toLowerCase() !== 'ended');
   const past = joined.filter((item) => item.status.toLowerCase() === 'ended');
   return (
-    <div className="student-page">
+    <div className="student-page student-challenges-refresh">
       <PageIntro title="My challenges" />
       {current.length ? (
         <>
@@ -855,18 +867,21 @@ function Challenges({
                 Explore Challenges
               </a>
               <button className="secondary-button" onClick={onCode}>
+                <CodeTicket />
                 Enter Code
               </button>
             </div>
           </section>
         )
       )}
-      <div className="challenge-actions">
-        <button onClick={onCode}>
-          <Icon name="target" />
-          Enter Code
-        </button>
-      </div>
+      {(current.length > 0 || past.length > 0) && (
+        <div className="challenge-actions">
+          <button onClick={onCode}>
+            <CodeTicket />
+            Enter Code
+          </button>
+        </div>
+      )}
       {past.length > 0 && (
         <section className="past-challenges">
           <SectionHeading title="Past challenges" subtitle="Your completed challenge history" />
@@ -1056,6 +1071,12 @@ function JoinPreviewModal({
   );
 }
 
+function CodeTicket() {
+  return (
+    <Image className="code-ticket" src="/home/code-ticket.png" alt="" width={40} height={32} />
+  );
+}
+
 function CodeModal({
   profile,
   joined,
@@ -1115,9 +1136,7 @@ function CodeModal({
         <button className="modal-close" onClick={onClose}>
           <Icon name="close" />
         </button>
-        <span className="modal-icon">
-          <Icon name="target" />
-        </span>
+        <CodeTicket />
         <h2>Enter code</h2>
         <p>
           Enter an individual or group competition code, or use a team-specific code to join that
@@ -1357,7 +1376,10 @@ function CompetitionDetail({
   const completed = completedItems.length;
   const progress = ended ? competition.progress : calculateProgress(completed, items.length);
   return (
-    <div className="student-page competition-detail">
+    <div
+      className="student-page competition-detail student-challenges-refresh"
+      data-competition-type={competition.type}
+    >
       <button className="back-link" onClick={onBack}>
         ← Back
       </button>
@@ -1417,16 +1439,44 @@ function CompetitionDetail({
         <>
           <div className="detail-stat-row">
             <article>
+              <Image
+                className="detail-stat-art"
+                src="/home/challenge-progress.png"
+                alt=""
+                width={52}
+                height={52}
+              />
               <span>Progress</span>
               <strong>{progress}%</strong>
             </article>
             <article>
+              {ended ? (
+                <span
+                  className="profile-stat-art profile-stat-points detail-stat-art"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Image
+                  className="detail-stat-art"
+                  src="/home/challenge-todo.png"
+                  alt=""
+                  width={52}
+                  height={52}
+                />
+              )}
               <span>{ended ? 'Points' : 'To do'}</span>
               <strong>
                 {ended ? competition.points : items.filter((item) => !item.completed).length}
               </strong>
             </article>
             <article>
+              <Image
+                className="detail-stat-art"
+                src="/home/challenge-completed.png"
+                alt=""
+                width={52}
+                height={52}
+              />
               <span>Completed</span>
               <strong>{completed}</strong>
             </article>
@@ -1720,7 +1770,7 @@ function ActivityList({
               </small>
             </div>
             {onOpen && (
-              <button onClick={() => onOpen(item)}>
+              <button aria-label={`View ${item.title}`} onClick={() => onOpen(item)}>
                 {item.completed ? <Icon name="check" /> : <Icon name="chevron" />}
               </button>
             )}
@@ -1809,6 +1859,7 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
   const selected = competitions.find((item) => item.id === selectedId) ?? competitions[0];
   useEffect(() => {
     if (!selected) return;
+    let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError('');
@@ -1819,6 +1870,7 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
       getSupabaseBrowserClient()
         ?.rpc(rpc, { p_profile_id: profile.id, p_competition_id: selected.id })
         .then(({ data, error: loadError }) => {
+          if (!active) return;
           if (loadError) {
             setError(loadError.message);
             setRows([]);
@@ -1837,10 +1889,13 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
           setLoading(false);
         });
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [mode, profile.id, selected]);
   return (
-    <div className="student-page ranking-page">
+    <div className="student-page ranking-page styled-ranking">
       <PageIntro title="Ranking" />
       <div className="segmented">
         <button
@@ -1865,8 +1920,8 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
         </button>
       </div>
       {!competitions.length ? (
-        <section className="challenges-empty">
-          <Icon name={mode === 'Group' ? 'users' : 'trophy'} size={34} />
+        <section className="challenges-empty ranking-empty">
+          <Image src="/home/discover-trophy.png" alt="" width={1448} height={1086} sizes="100px" />
           <h2>
             {waitingForTeam
               ? 'You’re not part of a team yet'
@@ -1884,20 +1939,22 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
         </section>
       ) : (
         <>
-          <div className="ranking-picker">
+          <label className="team-ranking-picker">
             <span>{mode} challenges</span>
-            {competitions.map((item) => (
-              <button
-                key={item.id}
-                className={selected?.id === item.id ? 'active' : ''}
-                onClick={() => setSelectedId(item.id)}
-              >
-                <Icon name={mode === 'Group' ? 'users' : 'target'} size={19} />
-                <strong>{item.name}</strong>
-                <Icon name="check" size={17} />
-              </button>
-            ))}
-          </div>
+            <select
+              value={selected?.id ?? ''}
+              onChange={(event) => {
+                setRows([]);
+                setSelectedId(event.target.value);
+              }}
+            >
+              {competitions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
           {selected && (
             <section className="ranking-summary">
               <div>
@@ -1953,23 +2010,37 @@ function Leaderboard({
   const podium = rows.slice(0, 3);
   return (
     <>
-      <div className="ranking-podium">
-        {podium.map((row) => (
-          <article key={row.id} className={`place-${row.rank}${row.current ? ' current' : ''}`}>
-            <span className="podium-crown">{row.rank === 1 ? '♛' : '★'}</span>
-            <div className="podium-person">
-              {row.name
-                .split(/\s+/)
-                .map((part) => part[0])
-                .join('')
-                .slice(0, 2)}
-            </div>
-            <strong>{row.name}</strong>
-            <small>
-              #{row.rank} · {row.points.toLocaleString()} pts
-            </small>
-          </article>
-        ))}
+      <div className="team-podium">
+        {[2, 1, 3].map((place) => {
+          const row = podium.find((entry) => entry.rank === place);
+          return (
+            <article
+              key={place}
+              className={`team-podium-place team-place-${place}`}
+              aria-label={`Place ${place}`}
+            >
+              <Image
+                className="team-podium-cup"
+                src={`/home/rank-${place}-cup.png`}
+                alt=""
+                width={68}
+                height={77}
+              />
+              {row && (
+                <span className="team-podium-avatar">{row.name.charAt(0).toUpperCase()}</span>
+              )}
+              <strong>{row?.name ?? '—'}</strong>
+              <small>{row?.points.toLocaleString() ?? '—'} pts</small>
+              <Image
+                className="team-podium-medal"
+                src={`/home/rank-${place}-medal.png`}
+                alt=""
+                width={32}
+                height={42}
+              />
+            </article>
+          );
+        })}
       </div>
       <div className="leader-table live-leaderboard">
         {rows.map((row) => (
@@ -2002,25 +2073,24 @@ function Leaderboard({
 function Profile({
   profile,
   joined,
-  onSave,
   onLogOut,
 }: {
   profile: StudentProfile;
   joined: Competition[];
-  onSave: (profile: StudentProfile) => void;
   onLogOut: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(profile);
-  const { points: totalPoints, completed: totalCompleted } = calculateProfileTotals(joined);
+  const { points, completed } = calculateProfileTotals(joined);
   return (
-    <div className="student-page">
-      <PageIntro title="Profile" />
-      <section className="profile-summary">
-        <div className="profile-avatar">
-          {profile.firstName[0]}
-          {profile.lastName[0]}
-        </div>
+    <div className="student-page student-profile-refresh">
+      <h1>Profile</h1>
+      <section className="student-profile-identity">
+        <Image
+          src="/home/profile-terrier-green.png"
+          alt="BU terrier on a green background"
+          width={96}
+          height={96}
+          unoptimized
+        />
         <div>
           <h2>
             {profile.firstName} {profile.lastName}
@@ -2028,79 +2098,29 @@ function Profile({
           <p>{profile.email}</p>
           <p>{profile.college}</p>
         </div>
-        <button onClick={() => setEditing(true)}>Edit profile</button>
       </section>
       <div className="profile-stats student-profile-stats">
         <article>
-          <Icon name="trophy" />
+          <span className="profile-stat-art profile-stat-joined" aria-hidden="true" />
           <strong>{joined.length}</strong>
           <span>Joined</span>
         </article>
         <article>
-          <Icon name="spark" />
-          <strong>{totalPoints}</strong>
+          <span className="profile-stat-art profile-stat-points" aria-hidden="true" />
+          <strong>{points}</strong>
           <span>Points</span>
         </article>
         <article>
-          <Icon name="target" />
-          <strong>{totalCompleted}</strong>
+          <span className="profile-stat-art profile-stat-completed" aria-hidden="true" />
+          <strong>{completed}</strong>
           <span>Completed</span>
         </article>
       </div>
-      <button className="student-log-out" onClick={onLogOut}>
+      <button type="button" className="student-profile-logout" onClick={onLogOut}>
+        <Icon name="arrow" />
         Log out
+        <Icon name="chevron" />
       </button>
-      {editing && (
-        <div className="modal-backdrop">
-          <section className="profile-edit-modal">
-            <button className="modal-close" onClick={() => setEditing(false)}>
-              <Icon name="close" />
-            </button>
-            <h2>Edit profile</h2>
-            <label>
-              First name
-              <input
-                value={draft.firstName}
-                onChange={(event) => setDraft({ ...draft, firstName: event.target.value })}
-              />
-            </label>
-            <label>
-              Last name
-              <input
-                value={draft.lastName}
-                onChange={(event) => setDraft({ ...draft, lastName: event.target.value })}
-              />
-            </label>
-            <label>
-              Email
-              <input
-                value={draft.email}
-                onChange={(event) => setDraft({ ...draft, email: event.target.value })}
-              />
-            </label>
-            <label>
-              College
-              <select
-                value={draft.college}
-                onChange={(event) => setDraft({ ...draft, college: event.target.value })}
-              >
-                {buSchools.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              className="primary-button"
-              onClick={() => {
-                onSave(draft);
-                setEditing(false);
-              }}
-            >
-              Save profile
-            </button>
-          </section>
-        </div>
-      )}
     </div>
   );
 }
