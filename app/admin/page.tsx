@@ -1619,13 +1619,15 @@ function ParticipantEmails({
         <p>Could not refresh the email list.</p>
       ) : emails.length ? (
         <>
-          <textarea
+          <div
             id="participant-email-list"
+            className="participant-email-addresses"
+            role="region"
             aria-label="Participant email addresses"
-            readOnly
-            rows={expanded ? 9 : 3}
-            value={(expanded || !canExpand ? emails : emails.slice(0, 5)).join(', ')}
-          />
+            tabIndex={expanded ? 0 : undefined}
+          >
+            {(expanded || !canExpand ? emails : emails.slice(0, 5)).join(', ')}
+          </div>
           {canExpand && (
             <button
               type="button"

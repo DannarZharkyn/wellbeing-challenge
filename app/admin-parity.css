@@ -1510,9 +1510,9 @@ body {
 }
 .participant-email-panel {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 18px;
-  padding: 16px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: #fff;
@@ -1535,17 +1535,23 @@ body {
   font-size: 12px;
 }
 
-.participant-email-panel textarea {
-  width: 100%;
+.participant-email-panel .participant-email-addresses {
   min-width: 0;
-  padding: 10px;
-  resize: vertical;
+  max-height: 10rem;
+  overflow: auto;
+  padding: 7px 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #faf9f4;
   color: #171717;
-  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.participant-email-panel .secondary-button {
+  padding: 6px 10px;
+  font-size: 12px;
 }
 
 .participant-email-panel > button {
