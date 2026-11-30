@@ -10,11 +10,13 @@ export function ParticipantAgreement({
   email,
   error,
   onAccept,
+  onBack,
 }: {
   participantName: string;
   email: string;
   error?: string;
   onAccept: () => Promise<void>;
+  onBack?: () => void;
 }) {
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -76,6 +78,11 @@ export function ParticipantAgreement({
           {submitting ? 'Saving agreement…' : 'Agree and continue'}
         </button>
         <small>Agreement version {participantTermsVersion}</small>
+        {onBack && (
+          <button type="button" className="secondary-button" disabled={submitting} onClick={onBack}>
+            Back to sign-in
+          </button>
+        )}
       </section>
     </main>
   );

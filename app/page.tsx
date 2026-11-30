@@ -18,7 +18,7 @@ import {
   type ActivityModalActivity,
   type TimedActivityAttempt,
 } from './components/activity-modal';
-import { ParticipantAgreement } from './components/participant-agreement';
+import { ParticipantAgreement, participantTermsVersion } from './components/participant-agreement';
 
 type StudentTab = 'Home' | 'My Challenges' | 'Ranking' | 'Profile';
 type StudentProfile = {
@@ -166,6 +166,8 @@ export default function StudentPlatform() {
   const [ready, setReady] = useState(false);
   const [competitionsReady, setCompetitionsReady] = useState(false);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [signInDraft, setSignInDraft] = useState<Omit<StudentProfile, 'id'> | null>(null);
+  const [reviewingTerms, setReviewingTerms] = useState(false);
   const [termsReady, setTermsReady] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [available, setAvailable] = useState<Competition[]>([]);
@@ -311,18 +313,24 @@ export default function StudentPlatform() {
   async function register(input: Omit<StudentProfile, 'id'>) {
     if (!client) return;
     setMessage('');
-    const { data, error } = await client.rpc('register_student_profile', {
-      p_profile_id: null,
+    setSignInDraft(input);
+    const { data, error } = await client.rpc('find_accepted_student_profile', {
       p_first_name: input.firstName,
       p_last_name: input.lastName,
       p_email: input.email,
-      p_college: input.college,
     });
     if (error) {
       setMessage(error.message);
       return;
     }
-    const profileId = String(data);
+    if (!data) {
+      setReviewingTerms(true);
+      return;
+    }
+    await finishSignIn(input, String(data));
+  }
+  async function finishSignIn(input: Omit<StudentProfile, 'id'>, profileId: string) {
+    if (!client) return;
     const { data: storedRows } = await client.rpc('get_student_profile', {
       p_profile_id: profileId,
     });
@@ -352,7 +360,26 @@ export default function StudentPlatform() {
     setTermsReady(false);
     setTermsAccepted(false);
     setMessage('');
+    setReviewingTerms(false);
+    setSignInDraft(null);
     setProfile(next);
+  }
+  async function registerWithAgreement() {
+    if (!client || !signInDraft) return;
+    setMessage('');
+    const { data, error } = await client.rpc('register_student_with_agreement', {
+      p_first_name: signInDraft.firstName,
+      p_last_name: signInDraft.lastName,
+      p_email: signInDraft.email,
+      p_college: signInDraft.college,
+      p_terms_version: participantTermsVersion,
+      p_user_agent: navigator.userAgent,
+    });
+    if (error || !data) {
+      setMessage(error?.message ?? 'Could not save your agreement. Please try again.');
+      return;
+    }
+    await finishSignIn(signInDraft, String(data));
   }
   async function acceptParticipantTerms() {
     if (!client || !profile) return;
@@ -363,7 +390,7 @@ export default function StudentPlatform() {
     });
     if (error) {
       setMessage(error.message);
-      throw new Error(error.message);
+      return;
     }
     setTermsAccepted(true);
     setCompetitionsReady(false);
@@ -474,7 +501,21 @@ export default function StudentPlatform() {
         <span>Loading your experience…</span>
       </main>
     );
-  if (!profile) return <RegistrationScreen onRegister={register} error={message} />;
+  if (!profile && reviewingTerms && signInDraft)
+    return (
+      <ParticipantAgreement
+        participantName={signInDraft.firstName}
+        email={signInDraft.email}
+        error={message}
+        onAccept={registerWithAgreement}
+        onBack={() => {
+          setReviewingTerms(false);
+          setMessage('');
+        }}
+      />
+    );
+  if (!profile)
+    return <RegistrationScreen onRegister={register} error={message} draft={signInDraft} />;
   if (!termsAccepted)
     return (
       <ParticipantAgreement
@@ -482,6 +523,7 @@ export default function StudentPlatform() {
         email={profile.email}
         error={message}
         onAccept={acceptParticipantTerms}
+        onBack={logOut}
       />
     );
   const initials = `${profile.firstName[0]}${profile.lastName[0]}`.toUpperCase();
@@ -633,11 +675,15 @@ function Navigation({
 function RegistrationScreen({
   onRegister,
   error,
+  draft,
 }: {
   onRegister: (profile: Omit<StudentProfile, 'id'>) => Promise<void>;
   error: string;
+  draft: Omit<StudentProfile, 'id'> | null;
 }) {
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', college: '' });
+  const [form, setForm] = useState(
+    draft ?? { firstName: '', lastName: '', email: '', college: '' },
+  );
   const [submitting, setSubmitting] = useState(false);
   const valid =
     form.firstName.trim().length > 1 &&
