@@ -628,37 +628,50 @@ function RegistrationScreen({
   onRegister,
   error,
 }: {
-  onRegister: (profile: Omit<StudentProfile, 'id'>) => void;
+  onRegister: (profile: Omit<StudentProfile, 'id'>) => Promise<void>;
   error: string;
 }) {
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', college: '' });
+  const [submitting, setSubmitting] = useState(false);
   const valid =
     form.firstName.trim().length > 1 &&
     form.lastName.trim().length > 1 &&
     /^\S+@\S+\.\S+$/.test(form.email) &&
     Boolean(form.college);
   return (
-    <main className="student-app registration-screen">
+    <main className="student-app registration-screen student-sign-in">
       <section>
         <Logo />
         <div className="registration-welcome">
-          <Image
-            src="/terrier-mascot-v2.png"
-            alt="Friendly Boston Terrier mascot"
-            width={1213}
-            height={1296}
-            priority
-            unoptimized
-          />
-          <span>WELCOME</span>
           <h1>Start your wellbeing journey</h1>
-          <p>Register once to join real challenges created by Student Wellbeing.</p>
+          <p>Enter your details to continue.</p>
+          <Image
+            src="/home/terrier-ribbon.png"
+            alt=""
+            width={2172}
+            height={724}
+            sizes="(max-width: 600px) 100vw, 430px"
+            loading="eager"
+          />
         </div>
-        <div className="registration-form">
+        <form
+          className="registration-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (!valid || submitting) return;
+            setSubmitting(true);
+            try {
+              await onRegister(form);
+            } finally {
+              setSubmitting(false);
+            }
+          }}
+        >
           <div className="registration-name-row">
             <label>
               First name
               <input
+                autoComplete="given-name"
                 value={form.firstName}
                 onChange={(event) => setForm({ ...form, firstName: event.target.value })}
               />
@@ -666,6 +679,7 @@ function RegistrationScreen({
             <label>
               Last name
               <input
+                autoComplete="family-name"
                 value={form.lastName}
                 onChange={(event) => setForm({ ...form, lastName: event.target.value })}
               />
@@ -675,6 +689,7 @@ function RegistrationScreen({
             Email address
             <input
               type="email"
+              autoComplete="email"
               value={form.email}
               onChange={(event) => setForm({ ...form, email: event.target.value })}
               placeholder="name@bu.edu"
@@ -692,12 +707,15 @@ function RegistrationScreen({
               ))}
             </select>
           </label>
-          {error && <p className="code-error">{error}</p>}
-          <button className="primary-button" disabled={!valid} onClick={() => onRegister(form)}>
-            Get Started <Icon name="arrow" size={17} />
+          {error && (
+            <p className="code-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="primary-button" type="submit" disabled={!valid || submitting}>
+            {submitting ? 'Continuing…' : 'Get Started'} <Icon name="arrow" size={17} />
           </button>
-          <small>No password is required for this prototype.</small>
-        </div>
+        </form>
       </section>
     </main>
   );
