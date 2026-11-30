@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from 'next';
+import { getImageProps } from 'next/image';
+import { terrierRibbon } from '../lib/student-artwork';
 import './globals.css';
 import './admin-parity.css';
 import './ux-cleanup.css';
@@ -27,10 +29,17 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { props: ribbon } = getImageProps({ ...terrierRibbon, alt: '' });
   return (
     <html lang="en">
       <head>
-        <link rel="preload" as="image" href="/terrier-mascot-v2.png" fetchPriority="high" />
+        <link
+          rel="preload"
+          as="image"
+          imageSrcSet={ribbon.srcSet}
+          imageSizes={ribbon.sizes}
+          fetchPriority="high"
+        />
       </head>
       <body>{children}</body>
     </html>

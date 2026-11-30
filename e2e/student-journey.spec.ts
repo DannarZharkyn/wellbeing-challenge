@@ -169,6 +169,19 @@ test('a new student registers, joins a challenge, and completes an activity', as
 
   await page.goto('/ranking');
 
+  await page.reload();
+  const signInArtwork = page.locator('.registration-welcome img');
+  await expect
+    .poll(() =>
+      signInArtwork.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+    )
+    .toBe(true);
+  const preload = page.locator('link[rel="preload"][as="image"][imagesrcset*="terrier-ribbon"]');
+  await expect(preload).toHaveAttribute(
+    'imagesrcset',
+    (await signInArtwork.getAttribute('srcset'))!,
+  );
+
   await expect(page.getByRole('heading', { name: 'Start your wellbeing journey' })).toBeVisible();
   await page.getByLabel('First name').fill('Avery');
   await page.getByLabel('Last name').fill('Tester');
