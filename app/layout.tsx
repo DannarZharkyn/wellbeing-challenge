@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import { getImageProps } from 'next/image';
-import { terrierRibbon } from '../lib/student-artwork';
+import {
+  challengeStatArtwork,
+  podiumArtwork,
+  rankingTrophy,
+  terrierRibbon,
+} from '../lib/student-artwork';
 import './globals.css';
 import './admin-parity.css';
 import './ux-cleanup.css';
@@ -41,6 +46,24 @@ export default function RootLayout({
           imageSizes={ribbon.sizes}
           fetchPriority="high"
         />
+        {[
+          rankingTrophy,
+          ...Object.values(challengeStatArtwork),
+          ...podiumArtwork.flatMap(({ cup, medal }) => [cup, medal]),
+        ].map((asset) => {
+          const { props } = getImageProps({ ...asset, alt: '' });
+          return (
+            <link
+              key={asset.src}
+              rel="preload"
+              as="image"
+              href={props.srcSet ? undefined : props.src}
+              imageSrcSet={props.srcSet}
+              imageSizes={props.sizes}
+              fetchPriority="low"
+            />
+          );
+        })}
       </head>
       <body>{children}</body>
     </html>

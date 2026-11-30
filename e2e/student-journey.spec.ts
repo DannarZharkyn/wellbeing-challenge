@@ -254,6 +254,20 @@ test('a new student registers, joins a challenge, and completes an activity', as
 
   await expect(page).toHaveURL(`/challenges/${competitionId}`);
   await expect.poll(fitsViewport).toBe(true);
+  await expect
+    .poll(() =>
+      page
+        .locator('.detail-stat-row img')
+        .evaluateAll(
+          (images) =>
+            images.length === 3 &&
+            images.every(
+              (image) =>
+                image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0,
+            ),
+        ),
+    )
+    .toBe(true);
   const activityCard = page
     .getByRole('heading', { level: 3, name: 'Take a ten-minute mindful walk' })
     .locator('..')
@@ -278,6 +292,15 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(page.getByText('Everything is completed!')).toBeVisible();
   await page.getByRole('button', { name: /Completed/ }).click();
   await expect(page.getByText(/Completed Nov 18, 2026/)).toBeVisible();
+
+  await mobileNav.getByRole('button', { name: 'Ranking' }).click();
+  await expect(page.getByRole('article', { name: 'Place 1' })).toContainText('50 pts');
+  await page.getByRole('button', { name: 'Teams', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'You are not in a team challenge' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Individuals', exact: true }).click();
+  await expect(page.getByRole('article', { name: 'Place 1' })).toContainText('50 pts');
 
   await page.getByRole('button', { name: 'Profile' }).last().click();
   await expect(page).toHaveURL('/profile');

@@ -1,7 +1,12 @@
 'use client';
 
 import Image from 'next/image';
-import { terrierRibbon } from '../lib/student-artwork';
+import {
+  challengeStatArtwork,
+  podiumArtwork,
+  rankingTrophy,
+  terrierRibbon,
+} from '../lib/student-artwork';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type Dimension } from './prototype-data';
 import './student-home.css';
@@ -790,14 +795,7 @@ function Home({
           <strong>Discover challenges</strong>
           <small>Explore current challenges and track your progress.</small>
         </span>
-        <Image
-          className="home-discover-mark"
-          src="/home/discover-trophy.png"
-          alt=""
-          width={1448}
-          height={1086}
-          sizes="110px"
-        />
+        <Image className="home-discover-mark" {...rankingTrophy} alt="" loading="eager" />
       </button>
       <div id="home-available" hidden={!discoverOpen}>
         {discoverOpen && <AvailableList items={available} onJoin={onJoin} />}
@@ -1468,10 +1466,9 @@ function CompetitionDetail({
             <article>
               <Image
                 className="detail-stat-art"
-                src="/home/challenge-progress.png"
+                {...challengeStatArtwork.progress}
                 alt=""
-                width={52}
-                height={52}
+                loading="eager"
               />
               <span>Progress</span>
               <strong>{progress}%</strong>
@@ -1485,10 +1482,9 @@ function CompetitionDetail({
               ) : (
                 <Image
                   className="detail-stat-art"
-                  src="/home/challenge-todo.png"
+                  {...challengeStatArtwork.todo}
                   alt=""
-                  width={52}
-                  height={52}
+                  loading="eager"
                 />
               )}
               <span>{ended ? 'Points' : 'To do'}</span>
@@ -1499,10 +1495,9 @@ function CompetitionDetail({
             <article>
               <Image
                 className="detail-stat-art"
-                src="/home/challenge-completed.png"
+                {...challengeStatArtwork.completed}
                 alt=""
-                width={52}
-                height={52}
+                loading="eager"
               />
               <span>Completed</span>
               <strong>{completed}</strong>
@@ -1880,16 +1875,16 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
   );
   const waitingForTeam = mode === 'Group' && joinedInMode.length > 0 && !competitions.length;
   const [selectedId, setSelectedId] = useState('');
-  const [rows, setRows] = useState<RankingRow[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [standings, setStandings] = useState<Record<string, RankingRow[]>>({});
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
   const selected = competitions.find((item) => item.id === selectedId) ?? competitions[0];
+  const key = selected ? `${mode}:${selected.id}` : '';
+  const rows = standings[key];
   useEffect(() => {
     if (!selected) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      setLoading(true);
-      setError('');
+      setFailed((previous) => ({ ...previous, [key]: false }));
       const rpc =
         mode === 'Individual'
           ? 'get_individual_competition_leaderboard'
@@ -1899,28 +1894,26 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
         .then(({ data, error: loadError }) => {
           if (!active) return;
           if (loadError) {
-            setError(loadError.message);
-            setRows([]);
-          } else
-            setRows(
-              (data ?? []).map((row: Record<string, unknown>) => ({
-                rank: Number(row.rank),
-                id: String(row.participant_id ?? row.team_id),
-                name: String(row.display_name ?? row.team_name),
-                points: Number(row.points ?? 0),
-                completed: Number(row.completed_count ?? 0),
-                members: row.member_count === undefined ? undefined : Number(row.member_count),
-                current: Boolean(row.is_current_student ?? row.is_current_team),
-              })),
-            );
-          setLoading(false);
+            setFailed((previous) => ({ ...previous, [key]: true }));
+          } else {
+            const nextRows = (data ?? []).map((row: Record<string, unknown>) => ({
+              rank: Number(row.rank),
+              id: String(row.participant_id ?? row.team_id),
+              name: String(row.display_name ?? row.team_name),
+              points: Number(row.points ?? 0),
+              completed: Number(row.completed_count ?? 0),
+              members: row.member_count === undefined ? undefined : Number(row.member_count),
+              current: Boolean(row.is_current_student ?? row.is_current_team),
+            }));
+            setStandings((previous) => ({ ...previous, [key]: nextRows }));
+          }
         });
     }, 0);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [mode, profile.id, selected]);
+  }, [key, mode, profile.id, selected]);
   return (
     <div className="student-page ranking-page styled-ranking">
       <PageIntro title="Ranking" />
@@ -1930,7 +1923,6 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
           onClick={() => {
             setMode('Individual');
             setSelectedId('');
-            setRows([]);
           }}
         >
           Individuals
@@ -1940,7 +1932,6 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
           onClick={() => {
             setMode('Group');
             setSelectedId('');
-            setRows([]);
           }}
         >
           Teams
@@ -1948,7 +1939,7 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
       </div>
       {!competitions.length ? (
         <section className="challenges-empty ranking-empty">
-          <Image src="/home/discover-trophy.png" alt="" width={1448} height={1086} sizes="100px" />
+          <Image {...rankingTrophy} alt="" loading="eager" />
           <h2>
             {waitingForTeam
               ? 'You’re not part of a team yet'
@@ -1971,7 +1962,6 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
             <select
               value={selected?.id ?? ''}
               onChange={(event) => {
-                setRows([]);
                 setSelectedId(event.target.value);
               }}
             >
@@ -1998,7 +1988,12 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
               </div>
             </section>
           )}
-          <Leaderboard rows={rows} mode={mode} loading={loading} error={error} />
+          <Leaderboard
+            rows={rows ?? []}
+            mode={mode}
+            loading={!rows && !failed[key]}
+            error={!rows && Boolean(failed[key])}
+          />
         </>
       )}
     </div>
@@ -2013,7 +2008,7 @@ function Leaderboard({
   rows: RankingRow[];
   mode: 'Individual' | 'Group';
   loading: boolean;
-  error: string;
+  error: boolean;
 }) {
   if (loading && !rows.length)
     return <div className="competition-loading">Loading live rankings…</div>;
@@ -2039,7 +2034,7 @@ function Leaderboard({
   return (
     <>
       <div className="team-podium">
-        {[2, 1, 3].map((place) => {
+        {podiumArtwork.map(({ place, cup, medal }) => {
           const row = podium.find((entry) => entry.rank === place);
           return (
             <article
@@ -2047,25 +2042,13 @@ function Leaderboard({
               className={`team-podium-place team-place-${place}`}
               aria-label={`Place ${place}`}
             >
-              <Image
-                className="team-podium-cup"
-                src={`/home/rank-${place}-cup.png`}
-                alt=""
-                width={68}
-                height={77}
-              />
+              <Image className="team-podium-cup" {...cup} alt="" loading="eager" />
               {row && (
                 <span className="team-podium-avatar">{row.name.charAt(0).toUpperCase()}</span>
               )}
               <strong>{row?.name ?? '—'}</strong>
               <small>{row?.points.toLocaleString() ?? '—'} pts</small>
-              <Image
-                className="team-podium-medal"
-                src={`/home/rank-${place}-medal.png`}
-                alt=""
-                width={32}
-                height={42}
-              />
+              <Image className="team-podium-medal" {...medal} alt="" loading="eager" />
             </article>
           );
         })}
