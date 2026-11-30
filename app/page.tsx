@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { terrierRibbon } from '../lib/student-artwork';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type Dimension } from './prototype-data';
 import './student-home.css';
@@ -645,14 +646,7 @@ function RegistrationScreen({
         <div className="registration-welcome">
           <h1>Start your wellbeing journey</h1>
           <p>Enter your details to continue.</p>
-          <Image
-            src="/home/terrier-ribbon.png"
-            alt=""
-            width={2172}
-            height={724}
-            sizes="(max-width: 600px) 100vw, 430px"
-            loading="eager"
-          />
+          <Image {...terrierRibbon} alt="" loading="eager" />
         </div>
         <form
           className="registration-form"
@@ -771,15 +765,7 @@ function Home({
             </div>
           ))}
         </div>
-        <Image
-          className="home-mascot-ribbon"
-          src="/home/terrier-ribbon.png"
-          alt=""
-          width={2172}
-          height={724}
-          sizes="(max-width: 430px) 100vw, 430px"
-          loading="eager"
-        />
+        <Image className="home-mascot-ribbon" {...terrierRibbon} alt="" loading="eager" />
       </section>
       <div className="home-modes">
         <section>
