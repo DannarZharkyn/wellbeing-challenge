@@ -2064,19 +2064,20 @@ function Leaderboard({
         Rankings are temporarily unavailable. Please try again shortly.
       </div>
     );
-  if (!rows.length)
+  const scoredRows = rows.filter((row) => row.points > 0);
+  if (!scoredRows.length)
     return (
       <section className="challenges-empty compact-empty">
         <Icon name="trophy" size={30} />
-        <h2>No ranking data yet</h2>
+        <h2>No points scored yet</h2>
         <p>
           {mode === 'Group'
-            ? 'Teams will appear after the organizer creates them.'
-            : 'Participants will appear as students join.'}
+            ? 'Teams appear in the rankings once they earn points.'
+            : 'Participants appear in the rankings once they earn points.'}
         </p>
       </section>
     );
-  const podium = rows.slice(0, 3);
+  const podium = scoredRows.slice(0, 3);
   return (
     <>
       <div className="team-podium">
@@ -2100,7 +2101,7 @@ function Leaderboard({
         })}
       </div>
       <div className="leader-table live-leaderboard">
-        {rows.map((row) => (
+        {scoredRows.map((row) => (
           <article key={row.id} className={row.current ? 'you' : ''}>
             <strong>{row.rank}</strong>
             <span className="row-avatar">

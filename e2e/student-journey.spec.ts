@@ -264,6 +264,11 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.getByRole('button', { name: /Playwright Wellbeing Challenge/ }).click();
 
   await expect(page).toHaveURL(`/challenges/${competitionId}`);
+  await mobileNav.getByRole('button', { name: 'Ranking' }).click();
+  await expect(page.getByRole('heading', { name: 'No points scored yet' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Place 1' })).toHaveCount(0);
+  await mobileNav.getByRole('button', { name: 'Challenges' }).click();
+  await expect(page).toHaveURL(`/challenges/${competitionId}`);
   await expect.poll(fitsViewport).toBe(true);
   await expect
     .poll(() =>
