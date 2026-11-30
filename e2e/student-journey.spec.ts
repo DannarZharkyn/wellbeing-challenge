@@ -59,7 +59,11 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
       case 'list_public_individual_competitions':
         await fulfillJson(route, state.joined ? [] : [competition]);
         return;
-      case 'register_student_profile':
+      case 'find_accepted_student_profile':
+        await fulfillJson(route, state.termsAccepted ? profileId : null);
+        return;
+      case 'register_student_with_agreement':
+        state.termsAccepted = true;
         await fulfillJson(route, profileId);
         return;
       case 'get_student_profile':
@@ -194,11 +198,18 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(page.getByRole('heading', { name: 'Start your wellbeing journey' })).toBeVisible();
   await page.getByLabel('First name').fill('Avery');
   await page.getByLabel('Last name').fill('Tester');
-  await page.getByLabel('Email address').fill('avery.tester@bu.edu');
+  await page.getByLabel('Email address').fill('avery.typo@bu.edu');
   await page.getByLabel('College').selectOption({ label: 'College of Arts & Sciences' });
   await page.getByRole('button', { name: /Get Started/i }).click();
 
   await expect(page.getByRole('heading', { name: 'Before you continue' })).toBeVisible();
+  await expect(page.getByText('avery.typo@bu.edu')).toBeVisible();
+  expect(state.termsAccepted).toBe(false);
+  await page.getByRole('button', { name: 'Back to sign-in' }).click();
+  await expect(page.getByLabel('First name')).toHaveValue('Avery');
+  await page.getByLabel('Email address').fill('avery.tester@bu.edu');
+  await page.getByRole('button', { name: /Get Started/i }).click();
+  await expect(page.getByText('avery.tester@bu.edu')).toBeVisible();
   const continueButton = page.getByRole('button', { name: 'Agree and continue' });
   await expect(continueButton).toBeDisabled();
   await page.getByRole('checkbox').check();
