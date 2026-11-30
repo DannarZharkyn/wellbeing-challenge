@@ -170,6 +170,9 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.goto('/ranking');
 
   await page.reload();
+  await expect(
+    page.locator('link[rel="preload"][as="image"][href="/home/sign-in-river.jpg"]'),
+  ).toHaveCount(1);
   const signInArtwork = page.locator('.registration-welcome img');
   await expect
     .poll(() =>
