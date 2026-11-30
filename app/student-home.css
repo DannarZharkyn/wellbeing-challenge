@@ -2,6 +2,83 @@ html body:has(.student-app) {
   background: #fff;
 }
 
+.student-app.student-sign-in {
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  color: #000;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.student-sign-in .brand :is(strong, small) {
+  color: #000;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  text-transform: none;
+}
+
+.student-app.student-sign-in .registration-welcome {
+  min-height: 0;
+  margin: 24px 0 16px;
+  padding: 22px 0 0;
+  border: 1px solid #000;
+  border-radius: 22px;
+  background: var(--home-card-background);
+}
+
+.student-sign-in .registration-welcome :is(h1, p) {
+  margin: 0 20px 6px;
+  color: #000;
+}
+
+.student-sign-in .registration-welcome h1 {
+  max-width: 12ch;
+  font:
+    800 clamp(26px, 8vw, 36px) / 1.06 system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+}
+
+.student-app.student-sign-in .registration-welcome img {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: -6px;
+}
+
+.student-sign-in .registration-form {
+  gap: 14px;
+  padding: 18px;
+  border-color: #000;
+}
+
+.student-sign-in .registration-name-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.student-sign-in .registration-form :is(label, input, select) {
+  min-width: 0;
+  color: #000;
+}
+
+.student-sign-in .registration-form :is(input, select) {
+  border-color: #8b877e;
+  font-size: 16px;
+}
+
+.student-sign-in .registration-form > .primary-button {
+  min-height: 48px;
+  border: 1px solid #000;
+  background: #e3efdf;
+  color: #000;
+}
+
+.student-sign-in .registration-form > .primary-button:disabled {
+  background: #f3f1eb;
+}
+
 @media (max-width: 600px) {
   body .student-app,
   .student-app .mobile-nav {
