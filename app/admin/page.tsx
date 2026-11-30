@@ -700,8 +700,10 @@ function AdminCompetitionDetail({
       </div>
       {tab === 'Overview' && (
         <CompetitionOverview
+          key={competition.id}
           competition={competition}
           onTeams={() => changeTab('Teams')}
+          onCompletions={() => changeTab('Participants')}
           onEdit={() => setEditOpen(true)}
         />
       )}{' '}
@@ -746,12 +748,35 @@ function AdminCompetitionDetail({
 function CompetitionOverview({
   competition,
   onTeams,
+  onCompletions,
   onEdit,
 }: {
   competition: AdminCompetition;
   onTeams: () => void;
+  onCompletions: () => void;
   onEdit: () => void;
 }) {
+  const [completedActivities, setCompletedActivities] = useState<number | null>(null);
+  const [completionCountFailed, setCompletionCountFailed] = useState(false);
+
+  useEffect(() => {
+    const client = getSupabaseBrowserClient();
+    if (!client) return;
+    let active = true;
+    void client
+      .from('activity_completions')
+      .select('id', { count: 'exact', head: true })
+      .eq('competition_id', competition.id)
+      .then(({ count, error }) => {
+        if (!active) return;
+        setCompletionCountFailed(Boolean(error) || count === null);
+        setCompletedActivities(error ? null : count);
+      });
+    return () => {
+      active = false;
+    };
+  }, [competition.id]);
+
   return (
     <>
       <div className="event-metrics">
@@ -771,11 +796,11 @@ function CompetitionOverview({
           <span>Unassigned Students</span>
           {competition.type === 'Group' && <b>View list</b>}
         </button>
-        <button>
+        <button onClick={onCompletions}>
           <Icon name="clock" />
-          <strong>104</strong>
+          <strong aria-live="polite">{completedActivities?.toLocaleString() ?? '—'}</strong>
           <span>Completed Activities</span>
-          <b>View activity</b>
+          <b>{completionCountFailed ? 'Count unavailable' : 'View participant activity'}</b>
         </button>
       </div>
       <section className="event-band">
@@ -809,7 +834,10 @@ function CompetitionOverview({
             <Icon name="link" />
             Participant Invitation Link <span>⌄</span>
           </summary>
-          <p>wellbeing.bu.edu/join/fall-wellbeing</p>
+          <p>
+            <a href="https://www.buwellbeingchallenge.com/">www.buwellbeingchallenge.com</a>
+            {' · '}Share the competition code with participants so they can join.
+          </p>
         </details>
       </div>
     </>
