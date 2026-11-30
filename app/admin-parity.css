@@ -1508,3 +1508,50 @@ body {
   background: #dc0000;
   color: #fff;
 }
+.participant-email-panel {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.participant-email-panel header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.participant-email-panel :is(h3, p) {
+  margin: 0;
+}
+
+.participant-email-panel span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.participant-email-panel textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #faf9f4;
+  color: #171717;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.participant-email-panel > button {
+  justify-self: start;
+}
+
+.participant-email-panel [role='status']:empty {
+  display: none;
+}

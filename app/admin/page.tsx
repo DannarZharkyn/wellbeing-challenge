@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { activities, dimensionMeta, type Dimension } from '../prototype-data';
 import { DimensionIcon, Icon, Logo } from '../ui';
 import { getSupabaseBrowserClient } from '../../lib/supabase/client';
+import { participantEmailAddresses } from '../../lib/participant-email-addresses';
 
 type AdminView = 'Main Panel' | 'Activity Library' | 'Templates';
 type AdminCompetition = {
@@ -722,6 +723,7 @@ function AdminCompetitionDetail({
       )}{' '}
       {tab === 'Participants' && (
         <CompetitionParticipants
+          key={competition.id}
           competitionId={competition.id}
           grouped={competition.type === 'Group'}
         />
@@ -1361,6 +1363,7 @@ function CompetitionParticipants({
   const [people, setPeople] = useState<AdminParticipant[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const selected = people.find((person) => person.id === selectedId) ?? people[0];
   async function deleteParticipant(person: AdminParticipant) {
     if (!window.confirm(`Permanently remove ${person.name} from this competition?`)) return;
@@ -1381,16 +1384,30 @@ function CompetitionParticipants({
   useEffect(() => {
     const client = getSupabaseBrowserClient();
     if (!client) return;
-    client
-      .from('participants')
-      .select(
-        'id,display_name,email,points,team_memberships(teams(name)),activity_completions(id,points_awarded,completed_at,activities(title,dimension,completion_type))',
-      )
-      .eq('competition_id', competitionId)
-      .order('created_at')
-      .then(({ data }) => {
-        const mapped = (data ?? []).map((raw) => {
-          const row = raw as unknown as Record<string, unknown>;
+    let active = true;
+    let refreshing = false;
+    async function refresh() {
+      if (!client || refreshing) return;
+      refreshing = true;
+      try {
+        const records: Record<string, unknown>[] = [];
+        const pageSize = 200;
+        for (let offset = 0; active; offset += pageSize) {
+          const { data, error } = await client
+            .from('participants')
+            .select(
+              'id,display_name,email,points,team_memberships(teams(name)),activity_completions(id,points_awarded,completed_at,activities(title,dimension,completion_type))',
+            )
+            .eq('competition_id', competitionId)
+            .order('created_at')
+            .order('id')
+            .range(offset, offset + pageSize - 1);
+          if (error) throw error;
+          records.push(...(data as unknown as Record<string, unknown>[]));
+          if (data.length < pageSize) break;
+        }
+        if (!active) return;
+        const mapped = records.map((row) => {
           const memberships = Array.isArray(row.team_memberships)
             ? (row.team_memberships as Array<Record<string, unknown>>)
             : [];
@@ -1427,9 +1444,24 @@ function CompetitionParticipants({
           };
         });
         setPeople(mapped);
-        setSelectedId(mapped[0]?.id ?? '');
-        setLoading(false);
-      });
+        setLoadFailed(false);
+      } catch {
+        if (active) setLoadFailed(true);
+      } finally {
+        refreshing = false;
+        if (active) setLoading(false);
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh();
+    }, 30_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
   }, [competitionId]);
   if (loading) return <div className="competition-loading">Loading participants…</div>;
   if (!selected)
@@ -1437,21 +1469,25 @@ function CompetitionParticipants({
       <>
         <div className="subpage-heading">
           <div>
-            <h2>Participants & Teams</h2>
+            <h2>{grouped ? 'Participants & Teams' : 'Participants'}</h2>
             <p>Students will appear here after joining this competition.</p>
           </div>
         </div>
-        <div className="library-empty">No participants have joined yet.</div>
+        <div className="library-empty">
+          {loadFailed ? 'Could not load participants.' : 'No participants have joined yet.'}
+        </div>
+        <ParticipantEmails people={people} unavailable={loadFailed} />
       </>
     );
   return (
     <>
       <div className="subpage-heading">
         <div>
-          <h2>Participants & Teams</h2>
+          <h2>{grouped ? 'Participants & Teams' : 'Participants'}</h2>
           <p>Select a participant to review their completed activities.</p>
         </div>
       </div>
+      <ParticipantEmails people={people} unavailable={loadFailed} />
       <div className="admin-participant-workspace">
         <section className="participant-directory">
           <header>
@@ -1536,6 +1572,77 @@ function CompetitionParticipants({
         </section>
       </div>
     </>
+  );
+}
+
+function ParticipantEmails({
+  people,
+  unavailable,
+}: {
+  people: AdminParticipant[];
+  unavailable: boolean;
+}) {
+  const emails = participantEmailAddresses(people);
+  const [expanded, setExpanded] = useState(false);
+  const [status, setStatus] = useState('');
+  const canExpand = emails.length > 5;
+  const list = emails.join(', ');
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(list);
+      setStatus(`Copied ${emails.length} ${emails.length === 1 ? 'email' : 'emails'}.`);
+    } catch {
+      setExpanded(true);
+      setStatus('Could not copy automatically. Select the addresses and copy them manually.');
+    }
+  }
+
+  return (
+    <section className="participant-email-panel" aria-label="Emails of all participants">
+      <header>
+        <div>
+          <h3>Emails of all participants</h3>
+          <span>
+            {emails.length} {emails.length === 1 ? 'email' : 'emails'}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={!emails.length || unavailable}
+          onClick={copy}
+        >
+          Copy
+        </button>
+      </header>
+      {unavailable ? (
+        <p>Could not refresh the email list.</p>
+      ) : emails.length ? (
+        <>
+          <textarea
+            id="participant-email-list"
+            aria-label="Participant email addresses"
+            readOnly
+            rows={expanded ? 9 : 3}
+            value={(expanded || !canExpand ? emails : emails.slice(0, 5)).join(', ')}
+          />
+          {canExpand && (
+            <button
+              type="button"
+              className="secondary-button"
+              aria-expanded={expanded}
+              aria-controls="participant-email-list"
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? 'Show less' : `Show all ${emails.length} emails`}
+            </button>
+          )}
+        </>
+      ) : (
+        <p>No participant email addresses yet.</p>
+      )}
+      <span role="status">{status}</span>
+    </section>
   );
 }
 
