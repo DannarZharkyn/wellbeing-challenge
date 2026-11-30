@@ -33,6 +33,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <link rel="preload" as="image" href="/home/sign-in-river.jpg" />
         <link
           rel="preload"
           as="image"

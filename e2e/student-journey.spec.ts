@@ -170,6 +170,15 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.goto('/ranking');
 
   await page.reload();
+  await expect(
+    page.locator('link[rel="preload"][as="image"][href="/home/sign-in-river.jpg"]').first(),
+  ).toBeAttached();
+  const background = await page.locator('.student-sign-in').evaluate((element) => {
+    const style = getComputedStyle(element, '::before');
+    return { image: style.backgroundImage, size: style.backgroundSize };
+  });
+  expect(background.image).toContain('/home/sign-in-river.jpg');
+  expect(background.size).toContain('cover');
   const signInArtwork = page.locator('.registration-welcome img');
   await expect
     .poll(() =>

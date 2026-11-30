@@ -3,10 +3,25 @@ html body:has(.student-app) {
 }
 
 .student-app.student-sign-in {
+  isolation: isolate;
+  background: transparent;
+  box-shadow: none;
   padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
     max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   color: #000;
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.student-sign-in::before {
+  position: fixed;
+  z-index: -1;
+  inset: -18px;
+  background:
+    linear-gradient(#ffffff70, #ffffff70),
+    url('/home/sign-in-river.jpg') center 48% / cover no-repeat;
+  filter: blur(2px);
+  pointer-events: none;
+  content: '';
 }
 
 .student-sign-in .brand :is(strong, small) {
