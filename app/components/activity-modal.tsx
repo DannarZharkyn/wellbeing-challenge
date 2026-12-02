@@ -249,10 +249,7 @@ export function ActivityModal({
 
   return (
     <div className="modal-backdrop" onMouseDown={() => void requestClose()}>
-      <section
-        className={timed ? 'activity-modal activity-modal-timed' : 'activity-modal'}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+      <section className="activity-modal" onMouseDown={(event) => event.stopPropagation()}>
         <button
           className="modal-close"
           aria-label="Close activity"

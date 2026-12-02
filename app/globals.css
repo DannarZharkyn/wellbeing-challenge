@@ -1080,7 +1080,12 @@ a {
   position: relative;
   padding: clamp(20px, 6vw, 32px);
   border-radius: 24px;
-  background: #fff;
+  color: #21130f;
+  background:
+    radial-gradient(ellipse 75% 17% at 88% -4%, #c7cfa4 49%, transparent 50%),
+    radial-gradient(ellipse 76% 24% at 100% -4%, #f0e7ce 49%, transparent 50%),
+    radial-gradient(ellipse 80% 19% at -10% 106%, #8ea759 49%, transparent 50%),
+    radial-gradient(ellipse 80% 19% at 108% 106%, #d3daa4 49%, transparent 50%), #fff7ee;
   box-shadow: 0 30px 80px #1118;
 }
 .modal-close {
@@ -1091,9 +1096,9 @@ a {
   height: 34px;
   display: grid;
   place-items: center;
-  border: 0;
+  border: 1px solid white;
   border-radius: 50%;
-  background: #f1f2ee;
+  background: #f4efd9;
   color: var(--muted);
 }
 .modal-dimension {
@@ -1106,12 +1111,13 @@ a {
 }
 .activity-modal h2 {
   margin: 8px 0 10px;
-  font:
-    700 27px Georgia,
-    serif;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: clamp(23px, 6vw, 30px);
+  line-height: 1.13;
 }
 .activity-modal > p {
-  color: var(--muted);
+  color: inherit;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1125,47 +1131,18 @@ a {
   align-items: center;
   gap: 6px;
   padding: 8px 10px;
-  border-radius: 9px;
-  background: #f3f5f1;
-  color: #5e6b67;
-  font-size: 9px;
-  font-weight: 800;
-}
-.activity-modal > .primary-button {
-  width: 100%;
-  margin-top: 5px;
-}
-.activity-modal-timed {
-  color: #21130f;
-  background:
-    radial-gradient(ellipse 75% 17% at 88% -4%, #c7cfa4 49%, transparent 50%),
-    radial-gradient(ellipse 76% 24% at 100% -4%, #f0e7ce 49%, transparent 50%),
-    radial-gradient(ellipse 80% 19% at -10% 106%, #8ea759 49%, transparent 50%),
-    radial-gradient(ellipse 80% 19% at 108% 106%, #d3daa4 49%, transparent 50%), #fff7ee;
-}
-
-.activity-modal-timed h2 {
-  font-family: inherit;
-  font-weight: 800;
-  font-size: clamp(23px, 6vw, 30px);
-  line-height: 1.13;
-}
-
-.activity-modal-timed > p {
-  color: inherit;
-}
-.activity-modal-timed .modal-close {
-  background: #f4efd9;
-  border: 1px solid white;
-}
-.activity-modal-timed .modal-meta span {
   border-radius: 999px;
   background: #fff0cd;
   color: inherit;
   font-size: 11px;
+  font-weight: 800;
 }
-.activity-modal-timed .modal-meta svg {
+.modal-meta svg {
   color: #ad7400;
+}
+.activity-modal > .primary-button {
+  width: 100%;
+  margin-top: 5px;
 }
 
 .activity-timer {
