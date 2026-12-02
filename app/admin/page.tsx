@@ -413,9 +413,13 @@ Participation is voluntary. Activities are intended to encourage healthy routine
 Participants are responsible for making safe choices, considering their individual needs and abilities, and stopping any activity that causes pain, distress, or discomfort. No activity requires entering a restricted area, sharing private information, or taking an unreasonable risk.
 
 Competition participation, activity completions, team membership, and points may be stored and reviewed to administer the challenge. Final wording should be reviewed by the sponsoring Boston University office before publication.`;
+const invitationInstructions =
+  'Visit https://www.buwellbeingchallenge.com/ and sign in. In Challenges, select Enter code and enter the competition code provided by your organizer. Complete activities, earn points, and follow your progress throughout the competition.';
 const defaultInvitation = `You are invited to join a Boston University Wellbeing Challenge.
 
-Open the competition link or scan the QR code, review the participant rules and disclaimer, and then join as an individual or through your assigned team invitation. Complete activities, earn points, and follow your progress throughout the competition.`;
+${invitationInstructions}`;
+const legacyInvitationInstructions =
+  'Open the competition link or scan the QR code, review the participant rules and disclaimer, and then join as an individual or through your assigned team invitation. Complete activities, earn points, and follow your progress throughout the competition.';
 
 type TemplateKey = 'participant_rules' | 'participant_disclaimer' | 'invitation_message';
 type PlatformTemplates = Record<TemplateKey, string>;
@@ -430,9 +434,15 @@ async function loadPlatformTemplates(): Promise<PlatformTemplates> {
   if (!client) return fallbackTemplates;
   const { data, error } = await client.from('platform_templates').select('template_key,content');
   if (error) throw error;
-  return (data ?? []).reduce((result, row) => ({ ...result, [row.template_key]: row.content }), {
-    ...fallbackTemplates,
-  }) as PlatformTemplates;
+  const templates = (data ?? []).reduce(
+    (result, row) => ({ ...result, [row.template_key]: row.content }),
+    { ...fallbackTemplates },
+  );
+  templates.invitation_message = templates.invitation_message.replace(
+    legacyInvitationInstructions,
+    invitationInstructions,
+  );
+  return templates;
 }
 
 function Templates() {
@@ -499,7 +509,7 @@ function Templates() {
           <EditableTemplate
             templateKey="invitation_message"
             title="Invitation Message"
-            description="Default guidance shown beside invitation links and QR codes."
+            description="Default message copied into new competition invitations."
             value={templates.invitation_message}
             onSaved={(content) =>
               setTemplates((current) =>
@@ -758,6 +768,9 @@ function CompetitionOverview({
   onCompletions: () => void;
   onEdit: () => void;
 }) {
+  const isGroup = competition.type === 'Group';
+  const [teamCount, setTeamCount] = useState<number | null>(null);
+  const [unassignedCount, setUnassignedCount] = useState<number | null>(null);
   const [completedActivities, setCompletedActivities] = useState<number | null>(null);
   const [completionCountFailed, setCompletionCountFailed] = useState(false);
 
@@ -779,6 +792,32 @@ function CompetitionOverview({
     };
   }, [competition.id]);
 
+  useEffect(() => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !isGroup) return;
+    let active = true;
+
+    void Promise.all([
+      client
+        .from('teams')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competition.id),
+      client
+        .from('participants')
+        .select('id,team_memberships()', { count: 'exact', head: true })
+        .eq('competition_id', competition.id)
+        .is('team_memberships', null),
+    ]).then(([teams, unassigned]) => {
+      if (!active) return;
+      setTeamCount(teams.error ? null : teams.count);
+      setUnassignedCount(unassigned.error ? null : unassigned.count);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [competition.id, isGroup]);
+
   return (
     <>
       <div className="event-metrics">
@@ -789,14 +828,16 @@ function CompetitionOverview({
         </article>
         <article>
           <Icon name="trophy" />
-          <strong>{competition.type === 'Group' ? '3' : '—'}</strong>
+          <strong aria-live="polite">{teamCount?.toLocaleString() ?? '—'}</strong>
           <span>Teams</span>
         </article>
-        <button onClick={competition.type === 'Group' ? onTeams : undefined}>
+        <button onClick={isGroup ? onTeams : undefined}>
           <Icon name="user" />
-          <strong>{competition.type === 'Group' ? '7' : '0'}</strong>
+          <strong aria-live="polite">
+            {isGroup ? (unassignedCount?.toLocaleString() ?? '—') : '0'}
+          </strong>
           <span>Unassigned Students</span>
-          {competition.type === 'Group' && <b>View list</b>}
+          {isGroup && <b>View list</b>}
         </button>
         <button onClick={onCompletions}>
           <Icon name="clock" />
