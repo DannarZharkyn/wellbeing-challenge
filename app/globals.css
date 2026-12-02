@@ -1829,14 +1829,6 @@ a {
   background: none;
   color: var(--muted);
 }
-.fake-qr {
-  width: 92px;
-  height: 92px;
-  display: grid;
-  place-items: center;
-  margin: 20px auto;
-  color: #28332f;
-}
 .team-grid label {
   color: var(--muted);
   font-size: 8px;
@@ -3497,16 +3489,6 @@ body:has(.student-app) {
   align-items: center;
   gap: 20px;
 }
-.large-fake-qr {
-  width: 150px;
-  height: 150px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fff;
-  color: #1f2937;
-}
 .invite-actions > span {
   display: block;
   color: var(--muted);
@@ -3562,9 +3544,6 @@ body:has(.student-app) {
   }
   .invite-details > div {
     grid-template-columns: 1fr;
-  }
-  .large-fake-qr {
-    margin: auto;
   }
   .activity-mode-cards button {
     min-height: auto;
