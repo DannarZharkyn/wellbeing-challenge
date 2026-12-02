@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import Image from 'next/image';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { type Dimension } from '../prototype-data';
 import { DimensionIcon, Icon } from '../ui';
 
@@ -20,6 +21,7 @@ export type TimedActivityAttempt = {
   token: string;
   startedAt: string;
   readyAt: string;
+  pausedAt?: string | null;
 };
 
 export type TimedActivityControls = {
@@ -27,6 +29,7 @@ export type TimedActivityControls = {
   competitionId: string;
   start: () => Promise<TimedActivityAttempt>;
   resume: (token: string) => Promise<TimedActivityAttempt | null>;
+  setPaused: (token: string, paused: boolean) => Promise<TimedActivityAttempt | null>;
   cancel: (token: string) => Promise<void>;
 };
 
@@ -96,7 +99,9 @@ export function ActivityModal({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const timed = activity.type === 'Timed' && !activity.completed;
-  const remaining = attempt ? Math.max(0, new Date(attempt.readyAt).getTime() - now) : 0;
+  const paused = Boolean(attempt?.pausedAt);
+  const timerNow = attempt?.pausedAt ? new Date(attempt.pausedAt).getTime() : now;
+  const remaining = attempt ? Math.max(0, new Date(attempt.readyAt).getTime() - timerNow) : 0;
   const total = attempt
     ? new Date(attempt.readyAt).getTime() - new Date(attempt.startedAt).getTime()
     : activity.duration * 60_000;
@@ -130,10 +135,10 @@ export function ActivityModal({
   }, [activity.id, timed, timedControls]);
 
   useEffect(() => {
-    if (!attempt) return;
+    if (!attempt || paused) return;
     const timer = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(timer);
-  }, [attempt]);
+  }, [attempt, paused]);
 
   useEffect(() => {
     if (!attempt) return;
@@ -171,6 +176,7 @@ export function ActivityModal({
   }, [abandon, attempt, onClose]);
 
   async function requestClose() {
+    if (working) return;
     if (attempt && !window.confirm('Leaving will reset your activity timer. Leave this activity?'))
       return;
     if (attempt) await abandon();
@@ -199,6 +205,29 @@ export function ActivityModal({
     }
   }
 
+  async function togglePause() {
+    if (!attempt || !timedControls || working) return;
+    setWorking(true);
+    setError('');
+    try {
+      const updated = await timedControls.setPaused(attempt.token, !paused);
+      if (!updated) {
+        removeAttempt(timedControls.storageKey);
+        setAttempt(null);
+        setError('This timer is no longer active. Start a new timer to continue.');
+        return;
+      }
+      setAttempt(updated);
+      setNow(Date.now());
+    } catch (pauseError) {
+      setError(
+        pauseError instanceof Error ? pauseError.message : 'The timer could not be updated.',
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function complete() {
     setWorking(true);
     setError('');
@@ -220,7 +249,10 @@ export function ActivityModal({
 
   return (
     <div className="modal-backdrop" onMouseDown={() => void requestClose()}>
-      <section className="activity-modal" onMouseDown={(event) => event.stopPropagation()}>
+      <section
+        className={timed ? 'activity-modal activity-modal-timed' : 'activity-modal'}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <button
           className="modal-close"
           aria-label="Close activity"
@@ -238,7 +270,7 @@ export function ActivityModal({
             {activity.completedAt
               ? completionDate(activity.completedAt)
               : activity.type === 'Timed'
-                ? `${activity.duration} minutes`
+                ? `${activity.duration} ${activity.duration === 1 ? 'minute' : 'minutes'}`
                 : 'Daily check-in'}
           </span>
           <span>
@@ -247,38 +279,95 @@ export function ActivityModal({
           </span>
         </div>
         {attempt && (
-          <div className="timer-demo" aria-live="polite">
-            <span>{remaining > 0 ? 'Activity in progress' : 'Activity time complete'}</span>
-            <strong>{countdown(remaining)}</strong>
-            <div>
-              <i style={{ width: `${progress}%` }} />
+          <div className="activity-timer">
+            <div
+              className="activity-clock"
+              style={{ '--elapsed': `${progress}%` } as CSSProperties}
+            >
+              <div className="activity-clock-face">
+                <Icon name={remaining > 0 ? 'clock' : 'check'} size={19} />
+                <strong role="timer" aria-label="Time remaining">
+                  {countdown(remaining)}
+                </strong>
+                <small>{remaining > 0 ? 'remaining' : 'ready to finish'}</small>
+              </div>
+              <Image
+                className="activity-clock-terrier"
+                src="/terrier-mascot-v2.png"
+                alt=""
+                width={86}
+                height={86}
+              />
             </div>
-            <p>Keep this tab open. Refreshing or locking your screen will not stop the timer.</p>
             {remaining > 0 && (
-              <button disabled={working} onClick={() => void requestClose()}>
+              <div className="activity-timer-controls">
+                <button
+                  type="button"
+                  className="activity-restart"
+                  aria-label="Restart timer"
+                  disabled={working}
+                  onClick={() => {
+                    if (window.confirm('Restart this activity timer?')) void start();
+                  }}
+                >
+                  <span aria-hidden="true">↺</span>
+                </button>
+                <button
+                  type="button"
+                  className="activity-pause"
+                  disabled={working}
+                  onClick={() => void togglePause()}
+                >
+                  <span aria-hidden="true">{paused ? '▶' : '❚❚'}</span>
+                  {paused ? 'Resume' : 'Pause'}
+                </button>
+              </div>
+            )}
+            <div className="activity-timer-status">
+              <strong role="status">
+                {paused
+                  ? 'Activity paused'
+                  : remaining > 0
+                    ? 'Activity in progress'
+                    : 'Activity time complete'}
+              </strong>
+              <p>
+                {paused
+                  ? 'Your time stays paused until you resume. Keep this tab open to return to it.'
+                  : remaining > 0
+                    ? 'Keep this tab open. Refreshing or locking your screen will not stop the timer.'
+                    : 'Finish the activity to record your points.'}
+              </p>
+            </div>
+            {remaining > 0 && (
+              <button
+                className="activity-cancel"
+                disabled={working}
+                onClick={() => void requestClose()}
+              >
                 Cancel activity
               </button>
             )}
           </div>
         )}
         {error && <p className="code-error">{error}</p>}
-        <button
-          className="primary-button"
-          disabled={activity.completed || working || Boolean(attempt && remaining > 0)}
-          onClick={() => void (timed && !attempt ? start() : complete())}
-        >
-          {activity.completed
-            ? 'Completed'
-            : working
-              ? 'Please wait…'
-              : timed && !attempt
-                ? 'Start activity'
-                : attempt
-                  ? remaining > 0
-                    ? 'Activity in progress'
-                    : 'Finish activity'
-                  : 'Complete activity'}
-        </button>
+        {(!attempt || remaining === 0) && (
+          <button
+            className="primary-button"
+            disabled={activity.completed || working}
+            onClick={() => void (timed && !attempt ? start() : complete())}
+          >
+            {activity.completed
+              ? 'Completed'
+              : working
+                ? 'Please wait…'
+                : timed && !attempt
+                  ? 'Start activity'
+                  : attempt
+                    ? 'Finish activity'
+                    : 'Complete activity'}
+          </button>
+        )}
       </section>
     </div>
   );

@@ -1394,12 +1394,17 @@ function CompetitionDetail({
     [client, competition.id, profile.id],
   );
   const resumeTimedActivity = useCallback(
-    async (activityId: string, token: string): Promise<TimedActivityAttempt | null> => {
-      const { data, error } = await client!.rpc('get_timed_activity_attempt', {
+    async (
+      activityId: string,
+      token: string,
+      paused?: boolean,
+    ): Promise<TimedActivityAttempt | null> => {
+      const { data, error } = await client!.rpc('update_timed_activity_pause', {
         p_profile_id: profile.id,
         p_competition_id: competition.id,
         p_activity_id: activityId,
         p_attempt_token: token,
+        p_paused: paused ?? null,
       });
       if (error) throw new Error(error.message);
       const result = data?.[0];
@@ -1408,6 +1413,7 @@ function CompetitionDetail({
             token: String(result.attempt_token),
             startedAt: String(result.started_at),
             readyAt: String(result.ready_at),
+            pausedAt: result.paused_at ? String(result.paused_at) : null,
           }
         : null;
     },
@@ -1431,6 +1437,8 @@ function CompetitionDetail({
             competitionId: competition.id,
             start: () => startTimedActivity(active.id),
             resume: (token: string) => resumeTimedActivity(active.id, token),
+            setPaused: (token: string, paused: boolean) =>
+              resumeTimedActivity(active.id, token, paused),
             cancel: cancelTimedActivity,
           }
         : undefined,
