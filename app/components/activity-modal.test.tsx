@@ -26,6 +26,7 @@ const controls = (readyAt: string): TimedActivityControls => ({
     readyAt,
   }),
   resume: jest.fn().mockResolvedValue(null),
+  setPaused: jest.fn(),
   cancel: jest.fn().mockResolvedValue(undefined),
 });
 
@@ -65,9 +66,61 @@ describe('ActivityModal', () => {
     await user.click(screen.getByRole('button', { name: 'Start activity' }));
 
     expect(timedControls.start).toHaveBeenCalledTimes(1);
-    expect(await screen.findByRole('button', { name: 'Activity in progress' })).toBeDisabled();
+    expect(await screen.findByRole('status')).toHaveTextContent('Activity in progress');
+    expect(screen.queryByRole('button', { name: 'Finish activity' })).not.toBeInTheDocument();
     expect(onComplete).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('restores a paused countdown in the same tab and resumes from the frozen time', async () => {
+    const user = userEvent.setup();
+    const now = Date.now();
+    const readyAt = new Date(now + 60_000).toISOString();
+    const pausedAttempt = {
+      token: 'attempt-1',
+      startedAt: new Date(now - 540_000).toISOString(),
+      readyAt,
+      pausedAt: new Date(now + 15_000).toISOString(),
+    };
+    const resumedAttempt = {
+      ...pausedAttempt,
+      startedAt: new Date(now - 555_000).toISOString(),
+      readyAt: new Date(now + 45_000).toISOString(),
+      pausedAt: null,
+    };
+    const timedControls = {
+      ...controls(readyAt),
+      resume: jest.fn().mockResolvedValue(pausedAttempt),
+      setPaused: jest
+        .fn()
+        .mockResolvedValueOnce(pausedAttempt)
+        .mockResolvedValueOnce(resumedAttempt),
+    };
+    const modal = (
+      <ActivityModal
+        activity={activity}
+        onClose={jest.fn()}
+        onComplete={jest.fn()}
+        timedControls={timedControls}
+      />
+    );
+
+    const view = render(modal);
+    await user.click(screen.getByRole('button', { name: 'Start activity' }));
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(timedControls.setPaused).toHaveBeenCalledWith('attempt-1', true);
+    expect(screen.getByRole('timer')).toHaveTextContent('0:45');
+    expect(screen.queryByRole('button', { name: 'Finish activity' })).not.toBeInTheDocument();
+
+    view.unmount();
+    render(modal);
+    await screen.findByText('Activity paused');
+    expect(timedControls.resume).toHaveBeenCalledWith('attempt-1');
+    expect(screen.getByRole('timer')).toHaveTextContent('0:45');
+
+    await user.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(timedControls.setPaused).toHaveBeenLastCalledWith('attempt-1', false);
+    expect(screen.getByRole('status')).toHaveTextContent('Activity in progress');
   });
 
   it('finishes a timed activity only after the server says it is ready', async () => {

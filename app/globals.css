@@ -1075,8 +1075,10 @@ a {
 }
 .activity-modal {
   width: min(440px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   position: relative;
-  padding: 35px;
+  padding: clamp(20px, 6vw, 32px);
   border-radius: 24px;
   background: #fff;
   box-shadow: 0 30px 80px #1118;
@@ -1133,51 +1135,144 @@ a {
   width: 100%;
   margin-top: 5px;
 }
-.timer-demo {
+.activity-modal-timed {
+  color: #21130f;
+  background:
+    radial-gradient(ellipse 75% 17% at 88% -4%, #c7cfa4 49%, transparent 50%),
+    radial-gradient(ellipse 76% 24% at 100% -4%, #f0e7ce 49%, transparent 50%),
+    radial-gradient(ellipse 80% 19% at -10% 106%, #8ea759 49%, transparent 50%),
+    radial-gradient(ellipse 80% 19% at 108% 106%, #d3daa4 49%, transparent 50%), #fff7ee;
+}
+
+.activity-modal-timed h2 {
+  font-family: inherit;
+  font-weight: 800;
+  font-size: clamp(23px, 6vw, 30px);
+  line-height: 1.13;
+}
+
+.activity-modal-timed > p {
+  color: inherit;
+}
+.activity-modal-timed .modal-close {
+  background: #f4efd9;
+  border: 1px solid white;
+}
+.activity-modal-timed .modal-meta span {
+  border-radius: 999px;
+  background: #fff0cd;
+  color: inherit;
+  font-size: 11px;
+}
+.activity-modal-timed .modal-meta svg {
+  color: #ad7400;
+}
+
+.activity-timer {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
   text-align: center;
+  background: radial-gradient(ellipse 90% 44% at 55% 71%, #e9e9d0 48%, transparent 51%);
 }
-.timer-demo > span {
-  display: block;
-  color: var(--muted);
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+
+.activity-clock {
+  position: relative;
+  display: grid;
+  width: min(212px, 67%);
+  aspect-ratio: 1;
+  padding: 11px;
+  border: 7px solid #fffaf1;
+  border-radius: 50%;
+  background: conic-gradient(#497320 var(--elapsed), #eee3c9 var(--elapsed));
+  box-shadow: 0 8px 22px #78601e1b;
 }
-.timer-demo > strong {
-  display: block;
-  margin: 10px;
-  font:
-    700 40px Georgia,
-    serif;
+
+.activity-clock-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 50%;
+  background: #fff6e9;
 }
-.timer-demo > div {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 5px;
-  background: #edf0ec;
+
+.activity-clock-face strong {
+  font-size: clamp(25px, 10vw, 46px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
-.timer-demo i {
-  display: block;
-  height: 100%;
-  background: var(--green);
-  transition: width 0.5s linear;
+
+.activity-clock-face small {
+  font-size: 12px;
 }
-.timer-demo > p {
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.5;
+
+.activity-clock-terrier {
+  position: absolute;
+  right: -22px;
+  bottom: -2px;
+  width: 44%;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
 }
-.timer-demo button {
-  margin-top: 20px;
-  border: 0;
-  background: none;
-  color: #a34c3f;
-  font-size: 10px;
+
+.activity-timer-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 190px);
+  gap: 14px;
+  justify-content: center;
+  width: 100%;
+}
+
+.activity-timer-controls button {
+  min-height: 44px;
+  border-radius: 999px;
   font-weight: 800;
 }
-.timer-demo button:disabled {
-  opacity: 0.55;
+
+.activity-restart {
+  background: #fff8ee;
+  border: 1px solid #819a58;
+  color: #34561b;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.activity-pause {
+  border: 1px solid #3d6327;
+  background: linear-gradient(145deg, #5c8839, #385d20);
+  color: #fff;
+}
+
+.activity-pause span {
+  margin-right: 9px;
+}
+
+.activity-timer-status {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: #f0edda;
+}
+
+.activity-timer-status > strong {
+  font-size: 15px;
+}
+.activity-timer-status > p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.activity-cancel {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 750;
+  text-decoration: underline;
 }
 
 /* admin */
