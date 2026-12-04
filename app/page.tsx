@@ -30,6 +30,7 @@ import {
 import { FieldError, FormAlert } from './components/form-message';
 import { ParticipantAgreement, participantTermsVersion } from './components/participant-agreement';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/select';
+import { StudentSkeleton } from './components/skeleton';
 
 type StudentTab = 'Home' | 'My Challenges' | 'Ranking' | 'Profile';
 type StudentProfile = StudentSignIn & { id: string };
@@ -499,7 +500,7 @@ export default function StudentPlatform() {
     setTab('Home');
     window.history.replaceState({}, '', tabPaths.Home);
   }
-  if (profile && (!termsReady || (termsAccepted && !competitionsReady))) return <StudentLoading />;
+  if (profile && (!termsReady || (termsAccepted && !competitionsReady))) return <StudentSkeleton />;
   if (!profile && reviewingTerms && signInDraft)
     return (
       <ParticipantAgreement
@@ -518,7 +519,7 @@ export default function StudentPlatform() {
       <>
         {!ready && (
           <div className="session-check student-session-check">
-            <StudentLoading />
+            <StudentSkeleton />
           </div>
         )}
         <RegistrationScreen
@@ -677,15 +678,6 @@ function Navigation({
         </button>
       ))}
     </>
-  );
-}
-
-function StudentLoading() {
-  return (
-    <main className="student-app student-loading">
-      <Logo />
-      <span>Loading your experience…</span>
-    </main>
   );
 }
 

@@ -117,9 +117,9 @@ test('administrators see why a sign-in failed', async ({ page }) => {
 /* Blocking the app's JavaScript freezes the page as it first appears, before React loads. */
 test.describe('before React loads', () => {
   const studentForm = 'Start your wellbeing journey';
-  const studentLoading = 'Loading your experience…';
+  const studentLoading = '.student-skeleton';
   const adminForm = 'Use your approved Student Wellbeing administrator account.';
-  const adminLoading = 'Checking administrator access…';
+  const adminLoading = '.admin-skeleton';
 
   test.beforeEach(async ({ page }) => {
     await page.route('**/_next/static/**/*.js*', (route) => route.abort());
@@ -134,16 +134,16 @@ test.describe('before React loads', () => {
   test('signed-out visitors see the sign-in form, not a loading screen', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText(studentForm)).toBeVisible();
-    await expect(page.getByText(studentLoading)).toBeHidden();
+    await expect(page.locator(studentLoading)).toBeHidden();
     await page.goto('/admin');
     await expect(page.getByText(adminForm)).toBeVisible();
-    await expect(page.getByText(adminLoading)).toBeHidden();
+    await expect(page.locator(adminLoading)).toBeHidden();
   });
 
   test('a saved student session shows loading only on the student side', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('wellbeing-student-profile', '{}'));
     await page.goto('/');
-    await expect(page.getByText(studentLoading)).toBeVisible();
+    await expect(page.locator(studentLoading)).toBeVisible();
     await expect(page.getByText(studentForm)).toBeHidden();
     await page.goto('/admin');
     await expect(page.getByText(adminForm)).toBeVisible();
@@ -152,7 +152,7 @@ test.describe('before React loads', () => {
   test('a saved administrator session shows loading only on the admin side', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('sb-127-auth-token', '{}'));
     await page.goto('/admin');
-    await expect(page.getByText(adminLoading)).toBeVisible();
+    await expect(page.locator(adminLoading)).toBeVisible();
     await expect(page.getByText(adminForm)).toBeHidden();
     await page.goto('/');
     await expect(page.getByText(studentForm)).toBeVisible();

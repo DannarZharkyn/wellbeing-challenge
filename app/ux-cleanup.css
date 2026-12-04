@@ -719,8 +719,7 @@ body * {
   margin: 8px 0;
   font-size: 32px;
 }
-.admin-auth-heading p,
-.admin-auth-status {
+.admin-auth-heading p {
   margin: 0;
   color: #6b7280;
   font-size: 14px;
@@ -786,6 +785,60 @@ body * {
 .registration-form > .primary-button[aria-busy='false'],
 .admin-login-form .primary-button[aria-busy='false'] {
   opacity: 1;
+}
+
+/* Loading placeholders. Only opacity is animated, which keeps them light on phones. */
+.skeleton {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  background: #e8eae5;
+  animation: skeleton-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+.student-skeleton .student-page {
+  display: grid;
+  gap: 12px;
+  padding-top: 20px;
+}
+.skeleton-hero,
+.skeleton-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.skeleton-hero {
+  margin-bottom: 40px;
+}
+.skeleton-hero > div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.student-skeleton .mobile-nav {
+  place-items: center;
+}
+.admin-skeleton .admin-sidebar nav button {
+  min-height: 47px;
+}
+.admin-skeleton .admin-content > .skeleton {
+  margin-bottom: 32px;
+}
+.admin-competition-cards > .skeleton-card {
+  min-height: 237px;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 22px;
 }
 
 /* Until React reads the saved session, show either the sign-in form or the loading screen.
@@ -942,14 +995,6 @@ html[data-saved-admin] .admin-session-check + * {
 }
 
 /* Student prototype registration and enrollment states. */
-.student-loading {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 20px;
-  color: #66736f;
-}
 .registration-screen {
   min-height: 100vh;
   padding: 24px 18px 42px;

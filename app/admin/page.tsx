@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { activities, dimensionMeta, type Dimension } from '../prototype-data';
 import { FieldError, FormAlert } from '../components/form-message';
+import { AdminSkeleton, CompetitionCardsSkeleton, Skeleton } from '../components/skeleton';
 import { DimensionIcon, Icon, Logo } from '../ui';
 import { getSupabaseBrowserClient } from '../../lib/supabase/client';
 import { participantEmailAddresses } from '../../lib/participant-email-addresses';
@@ -135,9 +136,7 @@ export default function AdminDashboard() {
       <>
         {authStatus === 'loading' && (
           <div className="session-check admin-session-check">
-            <AdminAuthShell>
-              <p className="admin-auth-status">Checking administrator access…</p>
-            </AdminAuthShell>
+            <AdminSkeleton />
           </div>
         )}
         <AdminLogin ready={authStatus === 'signed-out'} />
@@ -408,10 +407,19 @@ function Overview({
       </button>
       <div className="list-heading">
         <h2>Existing Competitions</h2>
-        <span>{loading ? 'Loading…' : `${competitions.length} competitions`}</span>
+        {loading ? (
+          <Skeleton width={96} height={14} />
+        ) : (
+          <span>{competitions.length} competitions</span>
+        )}
       </div>
       {loading ? (
-        <div className="competition-loading">Loading competitions…</div>
+        <>
+          <span className="sr-only" role="status">
+            Loading competitions…
+          </span>
+          <CompetitionCardsSkeleton />
+        </>
       ) : (
         <div className="admin-competition-cards">
           {competitions.map((item) => (
