@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { activities, dimensionMeta, type Dimension } from '../prototype-data';
 import { DimensionIcon, Icon, Logo } from '../ui';
 import { getSupabaseBrowserClient } from '../../lib/supabase/client';
@@ -165,7 +164,6 @@ export default function AdminDashboard() {
           ))}
         </nav>
         <div className="admin-sidebar-footer">
-          <Link href="/">← Student experience</Link>
           <div>
             <span>PF</span>
             <p>
@@ -277,7 +275,6 @@ function AdminAuthShell({ children }: { children: React.ReactNode }) {
       <section className="admin-auth-card">
         <Logo />
         {children}
-        <Link href="/">← Return to student experience</Link>
       </section>
     </main>
   );

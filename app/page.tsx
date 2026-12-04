@@ -537,12 +537,7 @@ export default function StudentPlatform() {
     >
       <header className="student-header">
         <Logo />
-        <div className="student-header-actions">
-          <a href="/admin" className="admin-link">
-            Admin preview
-          </a>
-          <button className="avatar-button">{initials}</button>
-        </div>
+        <button className="avatar-button">{initials}</button>
       </header>
       <div className="student-layout">
         <nav className="student-nav">

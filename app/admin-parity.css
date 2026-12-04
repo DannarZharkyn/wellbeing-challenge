@@ -92,10 +92,6 @@ body {
   background: #fff;
   color: #cc0000;
 }
-.admin-sidebar-footer > a {
-  margin: 0 0 16px;
-  font-size: 12px;
-}
 .admin-sidebar-footer > div {
   padding: 16px 0 0;
 }

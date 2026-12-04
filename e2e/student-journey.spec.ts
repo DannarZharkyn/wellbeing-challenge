@@ -217,6 +217,7 @@ test('a new student registers, joins a challenge, and completes an activity', as
 
   await expect(page.getByRole('heading', { name: 'How you feel matters.' })).toBeVisible();
   await expect(page).toHaveURL('/');
+  await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
   const homePhoto = page.getByAltText('Two students together on campus');
   await homePhoto.evaluate((photo) => photo.setAttribute('data-test-retained', 'true'));
   await page.getByRole('button', { name: 'Profile' }).last().click();
@@ -324,4 +325,12 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(profileStats.getByText('50', { exact: true })).toBeVisible();
   await expect(profileStats.getByText('Points', { exact: true })).toBeVisible();
   await expect(profileStats.getByText('1', { exact: true })).toHaveCount(2);
+});
+
+test('administrators sign in at /admin, with no link to the student side', async ({ page }) => {
+  await page.goto('/admin');
+
+  await expect(page.getByText('ADMINISTRATOR ACCESS')).toBeVisible();
+  await expect(page.getByLabel('Password')).toBeVisible();
+  await expect(page.locator('a[href="/"]')).toHaveCount(0);
 });

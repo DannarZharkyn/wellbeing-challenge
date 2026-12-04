@@ -709,14 +709,6 @@ body * {
 .admin-auth-card > .brand {
   margin-bottom: 34px;
 }
-.admin-auth-card > a {
-  display: inline-block;
-  margin-top: 24px;
-  color: #6b7280;
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-}
 .admin-auth-heading > span {
   color: #cc0000;
   font-size: 11px;
