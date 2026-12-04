@@ -30,6 +30,7 @@
     "db:prod:migrate": "node scripts/db-prod.mjs migrate"
   },
   "dependencies": {
+    "@radix-ui/react-select": "^2.4.1",
     "@supabase/supabase-js": "^2.117.3",
     "next": "16.2.6",
     "react": "19.2.6",

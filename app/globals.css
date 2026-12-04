@@ -153,17 +153,6 @@ a {
   background: #ffffffed;
   backdrop-filter: blur(14px);
 }
-.student-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.admin-link {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-}
 .student-layout {
   max-width: 1380px;
   margin: auto;
@@ -1326,14 +1315,6 @@ a {
 .admin-sidebar-footer {
   margin-top: auto;
 }
-.admin-sidebar-footer > a {
-  display: block;
-  margin: 0 10px 20px;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 700;
-  text-decoration: none;
-}
 .admin-sidebar-footer > div {
   display: flex;
   align-items: center;
@@ -2424,7 +2405,6 @@ a {
   .admin-sidebar nav button.active {
     font-size: 0;
   }
-  .admin-sidebar-footer a,
   .admin-sidebar-footer p {
     display: none;
   }
@@ -2458,9 +2438,6 @@ a {
   }
   .student-header .brand > span:last-child {
     display: none;
-  }
-  .admin-link {
-    font-size: 9px;
   }
   .student-page {
     padding: 30px 16px 95px;
@@ -2693,9 +2670,6 @@ body:has(.student-app) {
 }
 .student-app .student-header .brand > span:last-child {
   display: none;
-}
-.student-app .admin-link {
-  font-size: 9px;
 }
 .student-app .student-layout {
   display: block;

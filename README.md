@@ -50,7 +50,7 @@ That's it. Everything runs on your machine and **never touches the production da
 | Demo Individual Challenge | Active. Join code `DEMOIN`.                                                                       |
 | Demo Team Challenge       | Active. Join code `DEMOGR`. Team codes `CRCREW` (Charles River Crew) and `TPACK1` (Terrier Pack). |
 
-To try the student side, open http://localhost:3000, register a student and join with one of the codes above.
+To try the student side, open http://localhost:3000, register a student with any made-up BU email (such as `test@bu.edu`) and join with one of the codes above.
 
 Local services:
 
