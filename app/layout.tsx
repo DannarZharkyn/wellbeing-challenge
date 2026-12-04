@@ -6,6 +6,7 @@ import {
   rankingTrophy,
   terrierRibbon,
 } from '../lib/student-artwork';
+import { markSavedSessionScript } from '../lib/saved-session';
 import './globals.css';
 import './admin-parity.css';
 import './ux-cleanup.css';
@@ -36,8 +37,10 @@ export default function RootLayout({
 }>) {
   const { props: ribbon } = getImageProps({ ...terrierRibbon, alt: '' });
   return (
-    <html lang="en">
+    // The script below adds data attributes to <html> before React hydrates it.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: markSavedSessionScript }} />
         <link rel="preload" as="image" href="/home/sign-in-river.jpg" />
         <link
           rel="preload"

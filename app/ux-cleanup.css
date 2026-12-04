@@ -750,11 +750,58 @@ body * {
   width: 100%;
   justify-content: center;
 }
-.admin-login-error {
-  margin: 0;
-  color: #b91c1c;
-  font-size: 13px;
+
+/* Shared by the student and administrator sign-in forms. */
+.form-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b42318;
 }
+.form-alert p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 6px 0 0;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px;
+}
+.registration-form :is(input, .select-trigger)[aria-invalid='true'],
+.admin-login-form [aria-invalid='true'] {
+  border-color: #d92d20;
+}
+/* Before React loads the button can't submit yet, but it shouldn't look disabled. */
+.registration-form > .primary-button[aria-busy='false'],
+.admin-login-form .primary-button[aria-busy='false'] {
+  opacity: 1;
+}
+
+/* Until React reads the saved session, show either the sign-in form or the loading screen.
+   lib/saved-session.ts sets the data attributes before the first paint. */
+.session-check {
+  display: none;
+}
+html[data-saved-student] .student-session-check,
+html[data-saved-admin] .admin-session-check {
+  display: contents;
+}
+html[data-saved-student] .student-session-check + *,
+html[data-saved-admin] .admin-session-check + * {
+  display: none;
+}
+
 .admin-sign-out {
   width: 100%;
   margin-top: 12px;
@@ -964,7 +1011,7 @@ body * {
   font-weight: 800;
 }
 .registration-form input,
-.registration-form select,
+.registration-form .select-trigger,
 .profile-edit-modal input,
 .profile-edit-modal select,
 .group-code-modal input {

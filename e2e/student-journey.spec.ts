@@ -189,7 +189,9 @@ test('a new student registers, joins a challenge, and completes an activity', as
       signInArtwork.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
     )
     .toBe(true);
-  const preload = page.locator('link[rel="preload"][as="image"][imagesrcset*="terrier-ribbon"]');
+  const preload = page
+    .locator('link[rel="preload"][as="image"][imagesrcset*="terrier-ribbon"]')
+    .first();
   await expect(preload).toHaveAttribute(
     'imagesrcset',
     (await signInArtwork.getAttribute('srcset'))!,
@@ -199,7 +201,9 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.getByLabel('First name').fill('Avery');
   await page.getByLabel('Last name').fill('Tester');
   await page.getByLabel('Email address').fill('avery.typo@bu.edu');
-  await page.getByLabel('College').selectOption({ label: 'College of Arts & Sciences' });
+  await page.getByLabel('College').click();
+  await page.getByRole('option', { name: 'College of Arts & Sciences' }).click();
+  await expect(page.getByLabel('College')).toHaveText('College of Arts & Sciences');
   await page.getByRole('button', { name: /Get Started/i }).click();
 
   await expect(page.getByRole('heading', { name: 'Before you continue' })).toBeVisible();
@@ -207,6 +211,7 @@ test('a new student registers, joins a challenge, and completes an activity', as
   expect(state.termsAccepted).toBe(false);
   await page.getByRole('button', { name: 'Back to sign-in' }).click();
   await expect(page.getByLabel('First name')).toHaveValue('Avery');
+  await expect(page.getByLabel('College')).toHaveText('College of Arts & Sciences');
   await page.getByLabel('Email address').fill('avery.tester@bu.edu');
   await page.getByRole('button', { name: /Get Started/i }).click();
   await expect(page.getByText('avery.tester@bu.edu')).toBeVisible();
@@ -330,7 +335,7 @@ test('a new student registers, joins a challenge, and completes an activity', as
 test('administrators sign in at /admin, with no link to the student side', async ({ page }) => {
   await page.goto('/admin');
 
-  await expect(page.getByText('ADMINISTRATOR ACCESS')).toBeVisible();
+  await expect(page.getByText('ADMINISTRATOR ACCESS', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Password')).toBeVisible();
   await expect(page.locator('a[href="/"]')).toHaveCount(0);
 });

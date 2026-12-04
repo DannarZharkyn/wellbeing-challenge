@@ -13,21 +13,26 @@ import './student-home.css';
 import { DimensionIcon, Icon, Logo } from './ui';
 import { getSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateProfileTotals, calculateProgress } from '../lib/student-progress';
+import { studentProfileKey } from '../lib/saved-session';
+import {
+  readStudentSignIn,
+  studentSignInFields,
+  validateStudentSignIn,
+  type StudentSignIn,
+  type StudentSignInErrors,
+  type StudentSignInField,
+} from '../lib/student-sign-in';
 import {
   ActivityModal,
   type ActivityModalActivity,
   type TimedActivityAttempt,
 } from './components/activity-modal';
+import { FieldError, FormAlert } from './components/form-message';
 import { ParticipantAgreement, participantTermsVersion } from './components/participant-agreement';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/select';
 
 type StudentTab = 'Home' | 'My Challenges' | 'Ranking' | 'Profile';
-type StudentProfile = {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  college: string;
-};
+type StudentProfile = StudentSignIn & { id: string };
 type Competition = {
   id: string;
   name: string;
@@ -66,7 +71,6 @@ type StudentTeamMember = { id: string; name: string; points: number; current: bo
 type CompletionProgress = { points: number; completedCount: number; activityCount: number };
 type ActivityCache = Record<string, StudentActivity[]>;
 type TeamCache = Record<string, StudentTeamMember[]>;
-const profileKey = 'wellbeing-student-profile';
 const studentTabKey = 'wellbeing-student-tab';
 const studentCompetitionKey = 'wellbeing-student-competition';
 const timedActivityKey = (profileId: string) => `wellbeing-timed-activity:${profileId}`;
@@ -166,7 +170,7 @@ export default function StudentPlatform() {
   const [ready, setReady] = useState(false);
   const [competitionsReady, setCompetitionsReady] = useState(false);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
-  const [signInDraft, setSignInDraft] = useState<Omit<StudentProfile, 'id'> | null>(null);
+  const [signInDraft, setSignInDraft] = useState<StudentSignIn | null>(null);
   const [reviewingTerms, setReviewingTerms] = useState(false);
   const [termsReady, setTermsReady] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -199,11 +203,11 @@ export default function StudentPlatform() {
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const stored = localStorage.getItem(profileKey);
+      const stored = localStorage.getItem(studentProfileKey);
       if (stored) {
         const parsed = JSON.parse(stored) as Partial<StudentProfile>;
         if (parsed.id) setProfile(parsed as StudentProfile);
-        else localStorage.removeItem(profileKey);
+        else localStorage.removeItem(studentProfileKey);
       }
       syncRoute();
       setReady(true);
@@ -306,11 +310,12 @@ export default function StudentPlatform() {
     if (ready && selected) localStorage.setItem(studentCompetitionKey, selected.id);
   }, [ready, selected]);
   useEffect(() => {
-    if (!message) return;
+    // Only the signed-in app shows messages as toasts; a sign-in error stays until the next try.
+    if (!message || !profile) return;
     const timer = window.setTimeout(() => setMessage(''), 4500);
     return () => window.clearTimeout(timer);
-  }, [message]);
-  async function register(input: Omit<StudentProfile, 'id'>) {
+  }, [message, profile]);
+  async function register(input: StudentSignIn) {
     if (!client) return;
     setMessage('');
     setSignInDraft(input);
@@ -329,7 +334,7 @@ export default function StudentPlatform() {
     }
     await finishSignIn(input, String(data));
   }
-  async function finishSignIn(input: Omit<StudentProfile, 'id'>, profileId: string) {
+  async function finishSignIn(input: StudentSignIn, profileId: string) {
     if (!client) return;
     const { data: storedRows } = await client.rpc('get_student_profile', {
       p_profile_id: profileId,
@@ -349,7 +354,7 @@ export default function StudentPlatform() {
           firstName: capital(input.firstName),
           lastName: capital(input.lastName),
         };
-    localStorage.setItem(profileKey, JSON.stringify(next));
+    localStorage.setItem(studentProfileKey, JSON.stringify(next));
     localStorage.removeItem(studentCompetitionKey);
     window.history.replaceState({}, '', tabPaths.Home);
     setTab('Home');
@@ -478,7 +483,7 @@ export default function StudentPlatform() {
   }
   function logOut() {
     setRankingVisited(false);
-    localStorage.removeItem(profileKey);
+    localStorage.removeItem(studentProfileKey);
     localStorage.removeItem(studentTabKey);
     localStorage.removeItem(studentCompetitionKey);
     setMessage('');
@@ -494,13 +499,7 @@ export default function StudentPlatform() {
     setTab('Home');
     window.history.replaceState({}, '', tabPaths.Home);
   }
-  if (!ready || (profile && !termsReady) || (profile && termsAccepted && !competitionsReady))
-    return (
-      <main className="student-app student-loading">
-        <Logo />
-        <span>Loading your experience…</span>
-      </main>
-    );
+  if (profile && (!termsReady || (termsAccepted && !competitionsReady))) return <StudentLoading />;
   if (!profile && reviewingTerms && signInDraft)
     return (
       <ParticipantAgreement
@@ -515,7 +514,21 @@ export default function StudentPlatform() {
       />
     );
   if (!profile)
-    return <RegistrationScreen onRegister={register} error={message} draft={signInDraft} />;
+    return (
+      <>
+        {!ready && (
+          <div className="session-check student-session-check">
+            <StudentLoading />
+          </div>
+        )}
+        <RegistrationScreen
+          ready={ready}
+          onRegister={register}
+          error={message}
+          draft={signInDraft}
+        />
+      </>
+    );
   if (!termsAccepted)
     return (
       <ParticipantAgreement
@@ -667,24 +680,67 @@ function Navigation({
   );
 }
 
+function StudentLoading() {
+  return (
+    <main className="student-app student-loading">
+      <Logo />
+      <span>Loading your experience…</span>
+    </main>
+  );
+}
+
+/* The form is visible before React loads, so the browser keeps the values and they are read on submit. */
 function RegistrationScreen({
+  ready,
   onRegister,
   error,
   draft,
 }: {
-  onRegister: (profile: Omit<StudentProfile, 'id'>) => Promise<void>;
+  ready: boolean;
+  onRegister: (profile: StudentSignIn) => Promise<void>;
   error: string;
-  draft: Omit<StudentProfile, 'id'> | null;
+  draft: StudentSignIn | null;
 }) {
-  const [form, setForm] = useState(
-    draft ?? { firstName: '', lastName: '', email: '', college: '' },
-  );
+  const [errors, setErrors] = useState<StudentSignInErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const valid =
-    form.firstName.trim().length > 1 &&
-    form.lastName.trim().length > 1 &&
-    /^\S+@\S+\.\S+$/.test(form.email) &&
-    Boolean(form.college);
+  const fieldProps = (field: StudentSignInField) => ({
+    id: `student-${field}`,
+    'aria-invalid': Boolean(errors[field]),
+    'aria-describedby': errors[field] ? `student-${field}-error` : undefined,
+  });
+  const inputProps = (field: StudentSignInField) => ({
+    ...fieldProps(field),
+    name: field,
+    defaultValue: draft?.[field],
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+      recheck(field, event.currentTarget.value),
+  });
+  /* Once a field shows an error, keep it up to date until the student fixes it. */
+  function recheck(field: StudentSignInField, value: string) {
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const blank = { firstName: '', lastName: '', email: '', college: '' };
+      return { ...current, [field]: validateStudentSignIn({ ...blank, [field]: value })[field] };
+    });
+  }
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    const values = readStudentSignIn(event.currentTarget);
+    const found = validateStudentSignIn(values);
+    setErrors(found);
+    const firstInvalid = studentSignInFields.find((field) => found[field]);
+    if (firstInvalid) {
+      document.getElementById(`student-${firstInvalid}`)?.focus();
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await onRegister(values);
+    } finally {
+      setSubmitting(false);
+    }
+  }
   return (
     <main className="student-app registration-screen student-sign-in">
       <section>
@@ -694,65 +750,56 @@ function RegistrationScreen({
           <p>Enter your details to continue.</p>
           <Image {...terrierRibbon} alt="" loading="eager" />
         </div>
-        <form
-          className="registration-form"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (!valid || submitting) return;
-            setSubmitting(true);
-            try {
-              await onRegister(form);
-            } finally {
-              setSubmitting(false);
-            }
-          }}
-        >
+        <form className="registration-form" noValidate onSubmit={submit}>
           <div className="registration-name-row">
-            <label>
-              First name
-              <input
-                autoComplete="given-name"
-                value={form.firstName}
-                onChange={(event) => setForm({ ...form, firstName: event.target.value })}
-              />
-            </label>
-            <label>
-              Last name
-              <input
-                autoComplete="family-name"
-                value={form.lastName}
-                onChange={(event) => setForm({ ...form, lastName: event.target.value })}
-              />
-            </label>
+            <div>
+              <label htmlFor="student-firstName">First name</label>
+              <input autoComplete="given-name" {...inputProps('firstName')} />
+              <FieldError id="student-firstName-error">{errors.firstName}</FieldError>
+            </div>
+            <div>
+              <label htmlFor="student-lastName">Last name</label>
+              <input autoComplete="family-name" {...inputProps('lastName')} />
+              <FieldError id="student-lastName-error">{errors.lastName}</FieldError>
+            </div>
           </div>
-          <label>
-            Email address
+          <div>
+            <label htmlFor="student-email">Email address</label>
             <input
               type="email"
               autoComplete="email"
-              value={form.email}
-              onChange={(event) => setForm({ ...form, email: event.target.value })}
               placeholder="name@bu.edu"
+              {...inputProps('email')}
             />
-          </label>
-          <label>
-            College
-            <select
-              value={form.college}
-              onChange={(event) => setForm({ ...form, college: event.target.value })}
+            <FieldError id="student-email-error">{errors.email}</FieldError>
+          </div>
+          <div>
+            <label htmlFor="student-college">College</label>
+            <Select
+              name="college"
+              defaultValue={draft?.college}
+              onValueChange={(value) => recheck('college', value)}
             >
-              <option value="">Select your school or college</option>
-              {buSchools.map((school) => (
-                <option key={school}>{school}</option>
-              ))}
-            </select>
-          </label>
-          {error && (
-            <p className="code-error" role="alert">
-              {error}
-            </p>
-          )}
-          <button className="primary-button" type="submit" disabled={!valid || submitting}>
+              <SelectTrigger {...fieldProps('college')}>
+                <SelectValue placeholder="Select your school or college" />
+              </SelectTrigger>
+              <SelectContent>
+                {buSchools.map((school) => (
+                  <SelectItem key={school} value={school}>
+                    {school}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldError id="student-college-error">{errors.college}</FieldError>
+          </div>
+          {error && <FormAlert>{error}</FormAlert>}
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={!ready || submitting}
+            aria-busy={submitting}
+          >
             {submitting ? 'Continuing…' : 'Get Started'} <Icon name="arrow" size={17} />
           </button>
         </form>
