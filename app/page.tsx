@@ -2053,21 +2053,21 @@ function Ranking({ profile, joined }: { profile: StudentProfile; joined: Competi
         </section>
       ) : (
         <>
-          <label className="team-ranking-picker">
-            <span>{mode} challenges</span>
-            <select
-              value={selected?.id ?? ''}
-              onChange={(event) => {
-                setSelectedId(event.target.value);
-              }}
-            >
-              {competitions.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="team-ranking-picker">
+            <label htmlFor="ranking-challenge">{mode} challenges</label>
+            <Select value={selected?.id ?? ''} onValueChange={setSelectedId}>
+              <SelectTrigger id="ranking-challenge">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {competitions.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           {selected && (
             <section className="ranking-summary">
               <div>

@@ -69,6 +69,27 @@ test('the student form explains what is missing and only accepts BU emails', asy
   expect(calls).toEqual(['/rest/v1/rpc/find_accepted_student_profile']);
 });
 
+test('the admin form explains what is missing', async ({ page }) => {
+  const calls = await mockSupabase(page, 200, null);
+  await page.goto('/admin');
+  const signIn = page.getByRole('button', { name: 'Sign in' });
+
+  await signIn.click();
+  await expect(page.getByText('Enter your email address.')).toBeVisible();
+  await expect(page.getByText('Enter your password.')).toBeVisible();
+  await expect(page.getByLabel('Email address')).toBeFocused();
+
+  await page.getByLabel('Email address').fill('admin');
+  await expect(page.getByText('Enter a valid email address, such as name@bu.edu.')).toBeVisible();
+  await page.getByLabel('Email address').fill('admin@bu.edu');
+  await expect(page.locator('#admin-email-error')).toBeHidden();
+  await signIn.click();
+  await expect(page.getByLabel('Password')).toBeFocused();
+  await page.getByLabel('Password').fill('secret');
+  await expect(page.locator('.field-error')).toHaveCount(0);
+  expect(calls).toEqual([]);
+});
+
 test('administrators see why a sign-in failed', async ({ page }) => {
   await mockSupabase(page, 400, {
     code: 400,

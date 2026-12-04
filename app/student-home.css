@@ -87,7 +87,8 @@ html body:has(.student-app) {
   border-color: #8b877e;
 }
 
-.registration-form .select-trigger {
+.registration-form .select-trigger,
+.team-ranking-picker .select-trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -581,13 +582,13 @@ body .student-app {
   margin-left: auto;
 }
 
-.student-app .styled-ranking :is(h1, h2, h3, p, strong, small, span, em, b, button, select) {
+.student-app .styled-ranking :is(h1, h2, h3, p, strong, small, span, em, b, button) {
   color: #000;
 }
 
 .team-ranking-picker {
-  position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin-top: 16px;
 }
@@ -606,31 +607,17 @@ body .student-app {
   margin: 0 auto 4px;
 }
 
-.team-ranking-picker span {
+.team-ranking-picker label {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.team-ranking-picker::after {
-  position: absolute;
-  right: 18px;
-  bottom: 18px;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid #000;
-  border-bottom: 2px solid #000;
-  transform: rotate(45deg);
-  pointer-events: none;
-  content: '';
-}
-
-.team-ranking-picker select {
-  appearance: none;
+.team-ranking-picker .select-trigger {
   width: 100%;
   min-height: 42px;
-  padding: 8px 38px 8px 12px;
+  padding: 8px 12px;
   border: 1px solid #85ae8e;
   border-radius: 12px;
   background: #edf5ea;
