@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { activities, dimensionMeta, type Dimension } from '../prototype-data';
+import { FieldError, FormAlert } from '../components/form-message';
+import { AdminSkeleton, CompetitionCardsSkeleton, Skeleton } from '../components/skeleton';
 import { DimensionIcon, Icon, Logo } from '../ui';
 import { getSupabaseBrowserClient } from '../../lib/supabase/client';
 import { participantEmailAddresses } from '../../lib/participant-email-addresses';
@@ -130,13 +131,17 @@ export default function AdminDashboard() {
     if (authStatus === 'signed-in' && selected)
       localStorage.setItem(adminCompetitionKey, selected.id);
   }, [authStatus, selected]);
-  if (authStatus === 'loading')
+  if (authStatus !== 'signed-in')
     return (
-      <AdminAuthShell>
-        <p className="admin-auth-status">Checking administrator access…</p>
-      </AdminAuthShell>
+      <>
+        {authStatus === 'loading' && (
+          <div className="session-check admin-session-check">
+            <AdminSkeleton />
+          </div>
+        )}
+        <AdminLogin ready={authStatus === 'signed-out'} />
+      </>
     );
-  if (authStatus === 'signed-out') return <AdminLogin />;
   return (
     <main className="admin-app">
       <aside className="admin-sidebar">
@@ -165,7 +170,6 @@ export default function AdminDashboard() {
           ))}
         </nav>
         <div className="admin-sidebar-footer">
-          <Link href="/">← Student experience</Link>
           <div>
             <span>PF</span>
             <p>
@@ -277,32 +281,80 @@ function AdminAuthShell({ children }: { children: React.ReactNode }) {
       <section className="admin-auth-card">
         <Logo />
         {children}
-        <Link href="/">← Return to student experience</Link>
       </section>
     </main>
   );
 }
 
-function AdminLogin() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+type AdminLoginErrors = { email?: string; password?: string };
+function adminLoginError({ name, validity }: HTMLInputElement) {
+  if (validity.valueMissing)
+    return name === 'email' ? 'Enter your email address.' : 'Enter your password.';
+  if (validity.typeMismatch) return 'Enter a valid email address, such as name@bu.edu.';
+}
+
+/* The form is visible before React loads, so the browser keeps the values and they are read on submit. */
+function AdminLogin({ ready }: { ready: boolean }) {
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<AdminLoginErrors>({});
+  const [rejected, setRejected] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
+    const form = new FormData(event.currentTarget);
+    const inputs = [...event.currentTarget.querySelectorAll('input')];
+    clearError();
+    setErrors(Object.fromEntries(inputs.map((input) => [input.name, adminLoginError(input)])));
+    const firstInvalid = inputs.find(adminLoginError);
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
+    }
     const client = getSupabaseBrowserClient();
     if (!client) {
       setError('Supabase is not configured.');
       return;
     }
     setSubmitting(true);
-    setError('');
-    const { error: loginError } = await client.auth.signInWithPassword({ email, password });
+    const { error: loginError } = await client.auth.signInWithPassword({
+      email: String(form.get('email')),
+      password: String(form.get('password')),
+    });
     if (loginError) {
-      setError('Email or password is incorrect.');
+      const wrongDetails = loginError.code === 'invalid_credentials';
+      setRejected(wrongDetails);
+      setError(
+        wrongDetails
+          ? 'Incorrect email or password. Please try again.'
+          : 'We couldn’t sign you in right now. Please try again.',
+      );
       setSubmitting(false);
     }
   }
+  function clearError() {
+    setError('');
+    setRejected(false);
+  }
+  /* Once a field shows an error, keep it up to date until the administrator fixes it. */
+  function recheck(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const message = adminLoginError(input);
+    clearError();
+    setErrors((current) =>
+      current[input.name as keyof AdminLoginErrors]
+        ? { ...current, [input.name]: message }
+        : current,
+    );
+  }
+  const inputProps = (field: keyof AdminLoginErrors) => ({
+    id: `admin-${field}`,
+    name: field,
+    required: true,
+    onChange: recheck,
+    'aria-invalid': rejected || Boolean(errors[field]),
+    'aria-describedby': errors[field] ? `admin-${field}-error` : undefined,
+  });
   return (
     <AdminAuthShell>
       <div className="admin-auth-heading">
@@ -310,29 +362,19 @@ function AdminLogin() {
         <h1>Sign in</h1>
         <p>Use your approved Student Wellbeing administrator account.</p>
       </div>
-      <form className="admin-login-form" onSubmit={submit}>
-        <label>
-          Email address
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="username"
-            required
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        {error && <p className="admin-login-error">{error}</p>}
-        <button className="primary-button" disabled={submitting}>
+      <form className="admin-login-form" noValidate onSubmit={submit}>
+        <div>
+          <label htmlFor="admin-email">Email address</label>
+          <input type="email" autoComplete="username" {...inputProps('email')} />
+          <FieldError id="admin-email-error">{errors.email}</FieldError>
+        </div>
+        <div>
+          <label htmlFor="admin-password">Password</label>
+          <input type="password" autoComplete="current-password" {...inputProps('password')} />
+          <FieldError id="admin-password-error">{errors.password}</FieldError>
+        </div>
+        {error && <FormAlert>{error}</FormAlert>}
+        <button className="primary-button" disabled={!ready || submitting} aria-busy={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
@@ -365,10 +407,19 @@ function Overview({
       </button>
       <div className="list-heading">
         <h2>Existing Competitions</h2>
-        <span>{loading ? 'Loading…' : `${competitions.length} competitions`}</span>
+        {loading ? (
+          <Skeleton width={96} height={14} />
+        ) : (
+          <span>{competitions.length} competitions</span>
+        )}
       </div>
       {loading ? (
-        <div className="competition-loading">Loading competitions…</div>
+        <>
+          <span className="sr-only" role="status">
+            Loading competitions…
+          </span>
+          <CompetitionCardsSkeleton />
+        </>
       ) : (
         <div className="admin-competition-cards">
           {competitions.map((item) => (

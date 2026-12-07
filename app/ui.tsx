@@ -80,6 +80,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
       </>
     ),
     check: <path d="m5 12 4 4L19 6" />,
+    alert: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7.5v5M12 16.2v.1" />
+      </>
+    ),
     clock: (
       <>
         <circle cx="12" cy="12" r="9" />
