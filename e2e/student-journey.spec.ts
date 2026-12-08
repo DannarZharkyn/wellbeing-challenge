@@ -9,6 +9,7 @@ type JourneyState = {
   joined: boolean;
   completed: boolean;
   termsAccepted: boolean;
+  failChallengeLookup?: boolean;
 };
 
 const competition = {
@@ -57,6 +58,14 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
     const rpc = new URL(route.request().url()).pathname.split('/').pop();
     switch (rpc) {
       case 'list_public_individual_competitions':
+        if (state.failChallengeLookup) {
+          await route.fulfill({
+            status: 503,
+            headers: corsHeaders,
+            body: JSON.stringify({ message: 'Challenge lookup unavailable' }),
+          });
+          return;
+        }
         await fulfillJson(route, state.joined ? [] : [competition]);
         return;
       case 'find_accepted_student_profile':
@@ -164,7 +173,12 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
 }
 
 test('a new student registers, joins a challenge, and completes an activity', async ({ page }) => {
-  const state: JourneyState = { joined: false, completed: false, termsAccepted: false };
+  const state: JourneyState = {
+    joined: false,
+    completed: false,
+    termsAccepted: false,
+    failChallengeLookup: true,
+  };
   page.on('pageerror', (error) => console.error(`Browser error: ${error.message}`));
   // The app stamps a new completion with the browser's current time, so freeze the clock at the
   // same instant the mocked backend returns; otherwise the date assertion only passes on Nov 18.
@@ -234,6 +248,14 @@ test('a new student registers, joins a challenge, and completes an activity', as
     page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   await expect.poll(fitsViewport).toBe(true);
   await page.getByRole('button', { name: /Discover challenges/ }).click();
+  await expect(page).toHaveURL('/challenges');
+  await expect(page.getByText('We couldn’t load challenges. Please try again.')).toBeVisible();
+  await expect(
+    page.getByText('There are no new individual challenges to join right now.'),
+  ).toHaveCount(0);
+  state.failChallengeLookup = false;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByText('We couldn’t load challenges. Please try again.')).toHaveCount(0);
   await expect(
     page.getByText('Playwright Wellbeing Challenge').filter({ visible: true }),
   ).toBeVisible();
@@ -253,16 +275,18 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(rankingHeading).toHaveAttribute('data-test-retained', 'true');
   await mobileNav.getByRole('button', { name: 'Home' }).click();
 
+  await page.getByRole('button', { name: /Discover challenges/ }).click();
   await page.getByRole('button', { name: 'View & Join' }).click();
   await expect(
     page.getByRole('heading', { level: 2, name: 'Playwright Wellbeing Challenge' }),
   ).toBeVisible();
   await expect(page.getByText('4', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'More' })).toBeVisible();
+  const joinPreview = page.locator('.join-preview-modal');
+  await expect(joinPreview.getByRole('button', { name: 'More', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Join challenge' })).toBeVisible();
-  await page.getByRole('button', { name: 'More' }).click();
-  await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
-  await page.getByRole('button', { name: 'Show less' }).click();
+  await joinPreview.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(joinPreview.getByRole('button', { name: 'Show less' })).toBeVisible();
+  await joinPreview.getByRole('button', { name: 'Show less' }).click();
   await page.getByRole('button', { name: 'Join challenge' }).click();
 
   await expect(page).toHaveURL('/challenges');

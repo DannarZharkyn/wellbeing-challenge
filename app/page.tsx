@@ -7,7 +7,7 @@ import {
   rankingTrophy,
   terrierRibbon,
 } from '../lib/student-artwork';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Dimension } from './prototype-data';
 import './student-home.css';
 import { DimensionIcon, Icon, Logo } from './ui';
@@ -170,6 +170,9 @@ export default function StudentPlatform() {
   const client = getSupabaseBrowserClient();
   const [ready, setReady] = useState(false);
   const [competitionsReady, setCompetitionsReady] = useState(false);
+  const [competitionsFailed, setCompetitionsFailed] = useState(false);
+  const [competitionsLoading, setCompetitionsLoading] = useState(false);
+  const competitionLoadId = useRef(0);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [signInDraft, setSignInDraft] = useState<StudentSignIn | null>(null);
   const [reviewingTerms, setReviewingTerms] = useState(false);
@@ -237,57 +240,68 @@ export default function StudentPlatform() {
   }, [client, profile, ready]);
   const loadCompetitions = useCallback(
     async (profileId?: string) => {
-      if (!client) {
-        setCompetitionsReady(true);
-        return;
-      }
-      const [{ data: publicRows }, { data: joinedRows }] = await Promise.all([
-        client.rpc('list_public_individual_competitions'),
-        profileId
-          ? client.rpc('list_student_enrollments', { p_profile_id: profileId })
-          : Promise.resolve({ data: [] }),
-      ]);
-      const enrollments: Competition[] = (joinedRows ?? []).map((row: Record<string, unknown>) =>
-        mapCompetition(row),
-      );
-      const prepared = await Promise.all(
-        enrollments.map(async (competition) => {
-          if (competition.type === 'Group' && !competition.teamName)
+      const loadId = ++competitionLoadId.current;
+      setCompetitionsLoading(true);
+      try {
+        if (!client) throw new Error('Challenge data is unavailable.');
+        const [publicResult, joinedResult] = await Promise.all([
+          client.rpc('list_public_individual_competitions'),
+          profileId
+            ? client.rpc('list_student_enrollments', { p_profile_id: profileId })
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        if (publicResult.error || joinedResult.error)
+          throw publicResult.error ?? joinedResult.error;
+        const enrollments: Competition[] = (joinedResult.data ?? []).map(
+          (row: Record<string, unknown>) => mapCompetition(row),
+        );
+        const prepared = await Promise.all(
+          enrollments.map(async (competition) => {
+            if (competition.type === 'Group' && !competition.teamName)
+              return {
+                id: competition.id,
+                activities: [] as StudentActivity[],
+                members: [] as StudentTeamMember[],
+              };
+            const [{ data: activityRows }, team] = await Promise.all([
+              client.rpc('list_enrolled_activities', {
+                p_profile_id: profileId,
+                p_competition_id: competition.id,
+              }),
+              competition.teamName && profileId
+                ? loadStudentTeam(profileId, competition.id)
+                : Promise.resolve({ code: '', members: [] as StudentTeamMember[] }),
+            ]);
             return {
               id: competition.id,
-              activities: [] as StudentActivity[],
-              members: [] as StudentTeamMember[],
+              activities: (activityRows ?? []).map((row: Record<string, unknown>) =>
+                mapActivity(row),
+              ),
+              members: team.members,
             };
-          const [{ data: activityRows }, team] = await Promise.all([
-            client.rpc('list_enrolled_activities', {
-              p_profile_id: profileId,
-              p_competition_id: competition.id,
-            }),
-            competition.teamName && profileId
-              ? loadStudentTeam(profileId, competition.id)
-              : Promise.resolve({ code: '', members: [] as StudentTeamMember[] }),
-          ]);
-          return {
-            id: competition.id,
-            activities: (activityRows ?? []).map((row: Record<string, unknown>) =>
-              mapActivity(row),
+          }),
+        );
+        if (loadId !== competitionLoadId.current) return;
+        setActivityCache(Object.fromEntries(prepared.map((item) => [item.id, item.activities])));
+        setTeamCache(Object.fromEntries(prepared.map((item) => [item.id, item.members])));
+        setJoined(enrollments);
+        setAvailable(
+          (publicResult.data ?? [])
+            .map((row: Record<string, unknown>) => mapCompetition(row))
+            .filter(
+              (item: Competition) =>
+                !enrollments.some((joinedItem: Competition) => joinedItem.id === item.id),
             ),
-            members: team.members,
-          };
-        }),
-      );
-      setActivityCache(Object.fromEntries(prepared.map((item) => [item.id, item.activities])));
-      setTeamCache(Object.fromEntries(prepared.map((item) => [item.id, item.members])));
-      setJoined(enrollments);
-      setAvailable(
-        (publicRows ?? [])
-          .map((row: Record<string, unknown>) => mapCompetition(row))
-          .filter(
-            (item: Competition) =>
-              !enrollments.some((joinedItem: Competition) => joinedItem.id === item.id),
-          ),
-      );
-      setCompetitionsReady(true);
+        );
+        setCompetitionsFailed(false);
+      } catch {
+        if (loadId === competitionLoadId.current) setCompetitionsFailed(true);
+      } finally {
+        if (loadId === competitionLoadId.current) {
+          setCompetitionsLoading(false);
+          setCompetitionsReady(true);
+        }
+      }
     },
     [client],
   );
@@ -453,10 +467,12 @@ export default function StudentPlatform() {
       ),
     }));
   }
-  function navigate(value: StudentTab) {
+  function navigate(value: StudentTab, restoreCompetition = true) {
     const savedId = localStorage.getItem(studentCompetitionKey);
     const savedCompetition =
-      value === 'My Challenges' && savedId ? joined.find((item) => item.id === savedId) : undefined;
+      value === 'My Challenges' && restoreCompetition && savedId
+        ? joined.find((item) => item.id === savedId)
+        : undefined;
     window.history.pushState(
       {},
       '',
@@ -483,6 +499,9 @@ export default function StudentPlatform() {
     localStorage.removeItem(studentCompetitionKey);
   }
   function logOut() {
+    competitionLoadId.current++;
+    setCompetitionsFailed(false);
+    setCompetitionsLoading(false);
     setRankingVisited(false);
     localStorage.removeItem(studentProfileKey);
     localStorage.removeItem(studentTabKey);
@@ -559,7 +578,7 @@ export default function StudentPlatform() {
         </nav>
         <section className="student-content">
           <div hidden={tab !== 'Home' || Boolean(selected)}>
-            <Home profile={profile} available={available} onJoin={setJoinPreview} />
+            <Home profile={profile} onDiscover={() => navigate('My Challenges', false)} />
           </div>
           <div hidden={tab !== 'Profile' || Boolean(selected)}>
             <Profile profile={profile} joined={joined} onLogOut={logOut} />
@@ -568,6 +587,9 @@ export default function StudentPlatform() {
             <Challenges
               joined={joined}
               available={available}
+              loadFailed={competitionsFailed}
+              loading={competitionsLoading}
+              onRetry={() => void loadCompetitions(profile.id)}
               onOpen={openCompetition}
               onJoin={setJoinPreview}
               onCode={() => setCodeOpen(true)}
@@ -817,16 +839,7 @@ const homePhotos = [
   ['volunteers', 'A group volunteering together'],
 ];
 
-function Home({
-  profile,
-  available,
-  onJoin,
-}: {
-  profile: StudentProfile;
-  available: Competition[];
-  onJoin: (item: Competition) => void;
-}) {
-  const [discoverOpen, setDiscoverOpen] = useState(false);
+function Home({ profile, onDiscover }: { profile: StudentProfile; onDiscover: () => void }) {
   return (
     <div className="student-page student-home">
       <section className="home-hero">
@@ -864,22 +877,13 @@ function Home({
           <p>Complete wellbeing activities at your own pace and build healthy habits.</p>
         </section>
       </div>
-      <button
-        type="button"
-        className="home-discover"
-        aria-expanded={discoverOpen}
-        aria-controls="home-available"
-        onClick={() => setDiscoverOpen(!discoverOpen)}
-      >
+      <button type="button" className="home-discover" onClick={onDiscover}>
         <span>
           <strong>Discover challenges</strong>
           <small>Explore current challenges and track your progress.</small>
         </span>
         <Image className="home-discover-mark" {...rankingTrophy} alt="" loading="eager" />
       </button>
-      <div id="home-available" hidden={!discoverOpen}>
-        {discoverOpen && <AvailableList items={available} onJoin={onJoin} />}
-      </div>
       <section className="home-dimensions">
         <h2>7 Dimensions of Wellbeing</h2>
         <ul>
@@ -913,7 +917,6 @@ function AvailableList({
                 Individual
               </span>
               <h3>{item.name}</h3>
-              <p>{item.description}</p>
               <small>
                 <Icon name="clock" size={14} />
                 {item.date}
@@ -922,13 +925,59 @@ function AvailableList({
             <button className="primary-button" onClick={() => onJoin(item)}>
               View & Join
             </button>
+            {item.description && <ChallengeCardDescription description={item.description} />}
           </article>
         ))
       ) : (
         <div className="all-joined">
           <Icon name="check" />
-          <span>No individual challenges are currently available.</span>
+          <span>There are no new individual challenges to join right now.</span>
         </div>
+      )}
+    </div>
+  );
+}
+
+function ChallengeCardDescription({ description }: { description: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const paragraphRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    const paragraph = paragraphRef.current;
+    if (!wrapper || !paragraph) return;
+    let active = true;
+
+    function measure() {
+      if (!active || !wrapper || !paragraph || !wrapper.clientWidth) return;
+      const wasCollapsed = paragraph.classList.contains('discover-description-preview');
+      paragraph.classList.add('discover-description-preview');
+      const needsMore = paragraph.scrollWidth > wrapper.clientWidth;
+      paragraph.classList.toggle('discover-description-preview', wasCollapsed);
+      setOverflows(needsMore);
+      if (!needsMore) setExpanded(false);
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(wrapper);
+    void document.fonts.ready.then(measure);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [description]);
+
+  return (
+    <div ref={wrapperRef} className="discover-description" data-expanded={expanded}>
+      <p ref={paragraphRef} className={expanded ? undefined : 'discover-description-preview'}>
+        {description}
+      </p>
+      {overflows && (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show less' : 'More'}
+        </button>
       )}
     </div>
   );
@@ -937,12 +986,18 @@ function AvailableList({
 function Challenges({
   joined,
   available,
+  loadFailed,
+  loading,
+  onRetry,
   onOpen,
   onJoin,
   onCode,
 }: {
   joined: Competition[];
   available: Competition[];
+  loadFailed: boolean;
+  loading: boolean;
+  onRetry: () => void;
   onOpen: (item: Competition) => void;
   onJoin: (item: Competition) => void;
   onCode: () => void;
@@ -962,7 +1017,8 @@ function Challenges({
           </div>
         </>
       ) : (
-        !past.length && (
+        !past.length &&
+        !loadFailed && (
           <section className="challenges-empty">
             <Icon name="target" size={34} />
             <h2>You&apos;re not part of any challenges yet!</h2>
@@ -979,7 +1035,7 @@ function Challenges({
           </section>
         )
       )}
-      {(current.length > 0 || past.length > 0) && (
+      {(current.length > 0 || past.length > 0 || loadFailed) && (
         <div className="challenge-actions">
           <button onClick={onCode}>
             <CodeTicket />
@@ -999,7 +1055,17 @@ function Challenges({
       )}
       <section id="available-challenges">
         <SectionHeading title="Explore challenges" subtitle="Available individual competitions" />
-        <AvailableList items={available} onJoin={onJoin} />
+        {loadFailed && (
+          <div className="all-joined">
+            <span role="status">We couldn’t load challenges. Please try again.</span>
+            <button type="button" className="secondary-button" disabled={loading} onClick={onRetry}>
+              {loading ? 'Retrying…' : 'Retry'}
+            </button>
+          </div>
+        )}
+        {(!loadFailed || available.length > 0) && (
+          <AvailableList items={available} onJoin={onJoin} />
+        )}
       </section>
     </div>
   );
@@ -1088,18 +1154,59 @@ function mapJoinPreview(row: Record<string, unknown>): JoinPreview {
     activities: Number(row.activity_count ?? 0),
   };
 }
+function useClippedDescription(description: string, expandedClass: string) {
+  const descriptionRef = useRef<HTMLParagraphElement>(null);
+  const [descriptionOverflows, setDescriptionOverflows] = useState(false);
+
+  useEffect(() => {
+    const paragraph = descriptionRef.current;
+    if (!paragraph) return;
+    let active = true;
+
+    function measure() {
+      if (!active || !paragraph || !paragraph.getBoundingClientRect().width) return;
+
+      // Compare the real heights in both states, using the current width and font.
+      const wasExpanded = paragraph.classList.contains(expandedClass);
+      paragraph.classList.add(expandedClass);
+      const fullHeight = paragraph.getBoundingClientRect().height;
+      paragraph.classList.remove(expandedClass);
+      const collapsedHeight = paragraph.getBoundingClientRect().height;
+      paragraph.classList.toggle(expandedClass, wasExpanded);
+
+      setDescriptionOverflows(fullHeight > collapsedHeight);
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(paragraph);
+    void document.fonts.ready.then(measure);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [description, expandedClass]);
+
+  return { descriptionRef, descriptionOverflows };
+}
+
 function PreviewDetails({ preview }: { preview: JoinPreview }) {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const description = preview.description || 'No additional description has been provided.';
-  const hasLongDescription = description.length > 180;
+  const { descriptionRef, descriptionOverflows } = useClippedDescription(
+    description,
+    'is-expanded',
+  );
 
   return (
     <>
       <div className="join-description-wrap">
-        <p className={`join-description${descriptionExpanded ? ' is-expanded' : ''}`}>
+        <p
+          ref={descriptionRef}
+          className={`join-description${descriptionExpanded ? ' is-expanded' : ''}`}
+        >
           {description}
         </p>
-        {hasLongDescription && (
+        {descriptionOverflows && (
           <button
             className="join-description-toggle"
             type="button"
@@ -1323,6 +1430,10 @@ function CompetitionDetail({
   const [finalError, setFinalError] = useState('');
   const [active, setActive] = useState<StudentActivity | null>(null);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const { descriptionRef, descriptionOverflows } = useClippedDescription(
+    competition.description,
+    'description-open',
+  );
   const [finalResult, setFinalResult] = useState<{
     winnerName: string;
     winnerPoints: number;
@@ -1331,7 +1442,6 @@ function CompetitionDetail({
     points: number;
     completed: number;
   } | null>(null);
-  const longDescription = competition.description.length > 150;
   const timerStorageKey = timedActivityKey(profile.id);
 
   useEffect(() => {
@@ -1501,12 +1611,19 @@ function CompetitionDetail({
         <h1>{competition.name}</h1>
         {competition.description && (
           <>
-            <p className={descriptionOpen ? 'description-open' : 'description-collapsed'}>
+            <p
+              ref={descriptionRef}
+              className={
+                descriptionOpen ? 'description-collapsed description-open' : 'description-collapsed'
+              }
+            >
               {competition.description}
             </p>
-            {longDescription && (
+            {descriptionOverflows && (
               <button
                 className="description-toggle"
+                type="button"
+                aria-expanded={descriptionOpen}
                 onClick={() => setDescriptionOpen((value) => !value)}
               >
                 {descriptionOpen ? 'Show less' : 'More'}
@@ -2135,7 +2252,7 @@ function Leaderboard({
               {row && (
                 <span className="team-podium-avatar">{row.name.charAt(0).toUpperCase()}</span>
               )}
-              <strong>{row?.name ?? '—'}</strong>
+              <strong title={row?.name}>{row?.name ?? '—'}</strong>
               <small>{row?.points.toLocaleString() ?? '—'} pts</small>
               <Image className="team-podium-medal" {...medal} alt="" loading="eager" />
             </article>

@@ -251,17 +251,13 @@ body .student-app {
 }
 
 .student-app .student-home {
-  padding-top: 20px;
+  padding-top: 16px;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
   color: #000;
 }
 
 .student-app.student-home-shell .avatar-button,
-.student-app.student-home-shell .mobile-nav small,
-.student-home .public-competition-card h3,
-.student-home .public-competition-card p,
-.student-home .public-competition-card small,
-.student-home .public-competition-card .type-pill,
-.student-home .all-joined span {
+.student-app.student-home-shell .mobile-nav small {
   color: #000;
 }
 
@@ -397,8 +393,8 @@ body .student-app {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 12px 0;
-  padding: 15px;
+  margin: 9px 0;
+  padding: 12px 15px;
   border: 1px solid #000;
   border-radius: 18px;
   background: var(--home-card-background);
@@ -417,7 +413,7 @@ body .student-app {
 }
 
 .home-discover-mark {
-  width: clamp(82px, 28%, 110px);
+  width: clamp(76px, 25%, 100px);
   height: auto;
   flex-shrink: 0;
 }
@@ -648,12 +644,12 @@ body .student-app {
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 86px;
+  height: 104px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 10px 4px 14px;
+  padding: 8px 4px 10px;
   border: 1px solid #a3a497;
   border-radius: 18px;
   background: #f0eee2;
@@ -662,20 +658,37 @@ body .student-app {
 }
 
 .team-place-1 {
-  min-height: 115px;
+  height: 115px;
   border-color: #d89b13;
   background: #fff0c6;
 }
 
 .team-place-3 {
+  height: 98px;
   border-color: #cb8752;
   background: #fbe7d8;
+}
+
+.team-podium-place > strong {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 14px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.team-podium-place > small {
+  font-size: 11px;
+  line-height: 14px;
 }
 
 .team-podium-avatar {
   display: grid;
   width: 30px;
   height: 30px;
+  flex: 0 0 30px;
   place-items: center;
   border-radius: 50%;
   background: #dce9cf;
@@ -800,6 +813,12 @@ body .student-app {
   border: 1px solid #000;
   background: #e1eddd;
   color: #000;
+}
+
+.student-app .student-challenges-refresh .public-competition-card > .primary-button {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
 }
 
 .student-app .student-challenges-refresh .activity-view-tabs {
@@ -927,4 +946,40 @@ body .student-app {
 .student-app .student-challenges-refresh .leave-challenge {
   border-color: #000;
   background: #fffdf9;
+}
+
+.discover-description {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.public-competition-card .discover-description p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.discover-description-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discover-description button {
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: underline;
+}
+
+.discover-description[data-expanded='true'] {
+  display: grid;
 }

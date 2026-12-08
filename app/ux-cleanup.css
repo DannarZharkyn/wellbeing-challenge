@@ -1335,8 +1335,8 @@ html[data-saved-admin] .admin-session-check + * {
   gap: 10px;
   padding: 18px;
   border-radius: 15px;
-  background: #eaf3ee;
-  color: #397760;
+  background: #faf9f4;
+  color: #000;
   font-size: 12px;
   font-weight: 800;
 }
@@ -1678,18 +1678,22 @@ html[data-saved-admin] .admin-session-check + * {
   font-size: 11px;
   line-height: 1.45;
 }
-.competition-detail-hero .description-collapsed {
+.competition-detail-hero .description-collapsed:not(.description-open) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+.competition-detail-hero.compact p:has(+ .description-toggle) {
+  margin-bottom: 0;
+}
 .competition-detail-hero .description-toggle {
-  margin: 0 0 11px;
+  display: block;
+  margin: 2px 0 8px auto;
   padding: 0;
   border: 0;
   background: transparent;
-  color: #fff;
+  color: inherit;
   font-size: 10px;
   font-weight: 800;
   text-decoration: underline;
