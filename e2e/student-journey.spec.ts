@@ -314,6 +314,13 @@ test('a new student registers, joins a challenge, and completes an activity', as
         ),
     )
     .toBe(true);
+  const dimensionToggle = page.getByRole('button', { name: /Environmental/ });
+  await expect(dimensionToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'Take a ten-minute mindful walk' }),
+  ).toBeHidden();
+  await dimensionToggle.click();
+  await expect(dimensionToggle).toHaveAttribute('aria-expanded', 'true');
   const activityCard = page
     .getByRole('heading', { level: 3, name: 'Take a ten-minute mindful walk' })
     .locator('..')

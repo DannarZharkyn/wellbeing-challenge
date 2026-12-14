@@ -2019,6 +2019,17 @@ function CategorizedActivityList({
   onOpen: (item: StudentActivity) => void;
 }) {
   const [view, setView] = useState<'todo' | 'completed'>('todo');
+  /* DESIGN DECISION: Dimensions start collapsed so students can scan the list and open only the
+     dimension they care about. Open state is kept per dimension across the To do/Completed tabs. */
+  const [openDimensions, setOpenDimensions] = useState<Set<Dimension>>(() => new Set());
+  function toggleDimension(dimension: Dimension) {
+    setOpenDimensions((current) => {
+      const next = new Set(current);
+      if (next.has(dimension)) next.delete(dimension);
+      else next.add(dimension);
+      return next;
+    });
+  }
   const shown = items.filter((item) => (view === 'completed' ? item.completed : !item.completed));
   const groups = shown.reduce(
     (result, item) => {
@@ -2041,20 +2052,43 @@ function CategorizedActivityList({
         </button>
       </div>
       <div className="activity-scroll">
-        {Object.entries(groups).map(([dimension, activities]) => (
-          <section className="dimension-activity-group" key={dimension}>
-            <header>
-              <DimensionIcon dimension={dimension as Dimension} />
-              <div>
-                <h3>{dimension}</h3>
-                <span>
-                  {activities.length} {activities.length === 1 ? 'activity' : 'activities'}
-                </span>
-              </div>
-            </header>
-            <ActivityList items={activities} onOpen={onOpen} />
-          </section>
-        ))}
+        {(Object.entries(groups) as [Dimension, StudentActivity[]][]).map(
+          ([dimension, activities]) => {
+            const open = openDimensions.has(dimension);
+            const panelId = `dimension-${dimension.toLowerCase()}-activities`;
+            return (
+              <section className="dimension-activity-group" key={dimension}>
+                <header>
+                  <h3>
+                    <button
+                      type="button"
+                      className="dimension-toggle"
+                      aria-expanded={open}
+                      aria-controls={panelId}
+                      onClick={() => toggleDimension(dimension)}
+                    >
+                      <DimensionIcon dimension={dimension} />
+                      <span className="dimension-toggle-text">
+                        <strong>{dimension}</strong>
+                        <span>
+                          {activities.length} {activities.length === 1 ? 'activity' : 'activities'}
+                        </span>
+                      </span>
+                      <span className="dimension-toggle-chevron">
+                        <Icon name="chevron" size={18} />
+                      </span>
+                    </button>
+                  </h3>
+                </header>
+                {open && (
+                  <div id={panelId}>
+                    <ActivityList items={activities} onOpen={onOpen} />
+                  </div>
+                )}
+              </section>
+            );
+          },
+        )}
         {!shown.length && (
           <div className="activity-empty-state">
             <Icon name={view === 'completed' ? 'target' : 'check'} size={30} />

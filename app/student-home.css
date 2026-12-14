@@ -922,6 +922,10 @@ body .student-app {
   background: var(--home-card-background);
 }
 
+.student-app .student-challenges-refresh .dimension-toggle-chevron {
+  color: #000;
+}
+
 .student-app .student-challenges-refresh .quick-actions article {
   background: #fff;
 }
