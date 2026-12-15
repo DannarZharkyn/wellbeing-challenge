@@ -3574,15 +3574,20 @@ body:has(.student-app) {
   border-radius: 9px;
 }
 
-.activity-journal-toggle {
-  justify-self: start;
-  min-height: 36px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-weight: 750;
-  text-decoration: underline;
+.activity-journal-reader h2 {
+  padding-inline: 24px;
+  text-align: center;
+}
+
+.activity-journal-read.secondary-button {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.activity-journal-reader .activity-journal-entry {
+  margin-top: 12px;
 }
 
 .activity-journal-editor,

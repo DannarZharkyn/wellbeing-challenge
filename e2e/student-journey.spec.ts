@@ -371,15 +371,28 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await mobileNav.getByRole('button', { name: 'Challenges' }).click();
   await page.getByRole('button', { name: /^Completed/ }).click();
   await page.getByRole('button', { name: /Environmental/ }).click();
+  const journalKey = `wellbeing:journal:${profileId}:${competitionId}:${activityId}`;
+  await page.evaluate(
+    (key) => localStorage.setItem(key, 'I noticed the trees changing color.'),
+    journalKey,
+  );
+  await page.getByRole('button', { name: /Environmental/ }).click();
+  await page.getByRole('button', { name: /Environmental/ }).click();
+  await page.getByRole('button', { name: `View journal for ${activity.title}` }).click();
+  await page.getByRole('button', { name: 'Read your journal entry' }).click();
+  await expect(page.getByText('I noticed the trees changing color.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close journal' }).click();
   const undo = page.getByRole('button', {
     name: 'Undo completion for Take a ten-minute mindful walk',
   });
   page.once('dialog', (dialog) => dialog.dismiss());
   await undo.click();
   await expect(undo).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), journalKey)).not.toBeNull();
   page.once('dialog', (dialog) => dialog.accept());
   await undo.click();
   await expect(undo).toHaveCount(0);
+  expect(await page.evaluate((key) => localStorage.getItem(key), journalKey)).toBeNull();
   await expect(page.locator('.competition-detail').getByText('0%', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^To do/ }).click();
   await expect(page.getByRole('heading', { name: 'Take a ten-minute mindful walk' })).toBeVisible();

@@ -24,6 +24,8 @@ import {
 } from '../lib/student-sign-in';
 import {
   ActivityModal,
+  readSavedJournal,
+  journalStorageKey,
   type ActivityModalActivity,
   type TimedActivityAttempt,
 } from './components/activity-modal';
@@ -1591,11 +1593,16 @@ function CompetitionDetail({
       );
   }
 
+  const journalScope = `${profile.id}:${competition.id}`;
+
   async function undoCompletion(activity: StudentActivity) {
     if (!client || undoing || ended || !activity.completed) return;
+    const journalNotice = readSavedJournal(journalScope, activity.id)
+      ? ' Your saved journal entry will also be deleted from this browser.'
+      : '';
     if (
       !window.confirm(
-        'Undo this completion? The activity will move back to To do and its earned points will be removed.',
+        `Undo this completion? The activity will move back to To do and its earned points will be removed.${journalNotice}`,
       )
     )
       return;
@@ -1610,6 +1617,12 @@ function CompetitionDetail({
       });
       const result = data?.[0];
       if (error || !result) throw new Error(error?.message ?? 'Please try again.');
+
+      try {
+        localStorage.removeItem(journalStorageKey(journalScope, activity.id));
+      } catch {
+        setUndoError('Completion was undone, but this browser could not delete the journal entry.');
+      }
 
       setItems((current) =>
         current.map((item) =>
@@ -1842,10 +1855,11 @@ function CompetitionDetail({
           {loadError ? (
             <div className="library-error">{loadError}</div>
           ) : ended ? (
-            <ActivityList items={completedItems} onOpen={setActive} />
+            <ActivityList items={completedItems} onOpen={setActive} journalScope={journalScope} />
           ) : (
             <CategorizedActivityList
               items={items}
+              journalScope={journalScope}
               onOpen={setActive}
               onUndo={undoCompletion}
               undoing={undoing}
@@ -1862,7 +1876,7 @@ function CompetitionDetail({
         <ActivityModal
           key={active.id}
           activity={active}
-          journalScope={`${profile.id}:${competition.id}`}
+          journalScope={journalScope}
           onClose={() => setActive(null)}
           onComplete={(attemptToken) => complete(active, attemptToken)}
           timedControls={timedControls}
@@ -2097,11 +2111,13 @@ function mapActivity(row: Record<string, unknown>): StudentActivity {
 }
 function ActivityList({
   items,
+  journalScope,
   onOpen,
   onUndo,
   undoing = false,
 }: {
   items: StudentActivity[];
+  journalScope: string;
   onOpen?: (item: StudentActivity) => void;
   onUndo?: (item: StudentActivity) => void;
   undoing?: boolean;
@@ -2109,44 +2125,54 @@ function ActivityList({
   return (
     <div className="quick-actions">
       {items.length ? (
-        items.map((item) => (
-          <article key={item.id}>
-            <DimensionIcon dimension={item.dimension} />
-            <div>
-              <span>{item.dimension}</span>
-              <h3>{item.title}</h3>
-              <small>
-                {item.completedAt
-                  ? `Completed ${completionDate(item.completedAt)} · +${item.points} pts`
-                  : item.completed
-                    ? 'Completed'
-                    : `${item.type === 'Timed' ? `${item.duration} min` : 'Daily check-in'} · +${item.points} pts`}
-              </small>
-            </div>
-            {onOpen && (
-              <div className="activity-row-actions">
-                <button
-                  type="button"
-                  disabled={undoing}
-                  aria-label={`View ${item.title}`}
-                  onClick={() => onOpen(item)}
-                >
-                  {item.completed ? <Icon name="check" /> : <Icon name="chevron" />}
-                </button>
-                {item.completed && onUndo && (
-                  <button
-                    type="button"
-                    disabled={undoing}
-                    aria-label={`Undo completion for ${item.title}`}
-                    onClick={() => onUndo(item)}
-                  >
-                    <Icon name="trash" />
-                  </button>
-                )}
+        items.map((item) => {
+          const hasJournal =
+            item.completed && Boolean(readSavedJournal(journalScope, item.id).trim());
+          const canOpen = onOpen && (!item.completed || hasJournal);
+          const canUndo = item.completed && onUndo;
+          return (
+            <article key={item.id}>
+              <DimensionIcon dimension={item.dimension} />
+              <div>
+                <span>{item.dimension}</span>
+                <h3>{item.title}</h3>
+                <small>
+                  {item.completedAt
+                    ? `Completed ${completionDate(item.completedAt)} · +${item.points} pts`
+                    : item.completed
+                      ? 'Completed'
+                      : `${item.type === 'Timed' ? `${item.duration} min` : 'Daily check-in'} · +${item.points} pts`}
+                </small>
               </div>
-            )}
-          </article>
-        ))
+              {(canOpen || canUndo) && (
+                <div className="activity-row-actions">
+                  {canOpen && (
+                    <button
+                      type="button"
+                      disabled={undoing}
+                      aria-label={
+                        hasJournal ? `View journal for ${item.title}` : `View ${item.title}`
+                      }
+                      onClick={() => onOpen(item)}
+                    >
+                      <Icon name={hasJournal ? 'eye' : 'chevron'} />
+                    </button>
+                  )}
+                  {canUndo && (
+                    <button
+                      type="button"
+                      disabled={undoing}
+                      aria-label={`Undo completion for ${item.title}`}
+                      onClick={() => canUndo(item)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })
       ) : (
         <div className="all-joined">
           <span>No completed activities were recorded.</span>
@@ -2157,11 +2183,13 @@ function ActivityList({
 }
 function CategorizedActivityList({
   items,
+  journalScope,
   onOpen,
   onUndo,
   undoing,
 }: {
   items: StudentActivity[];
+  journalScope: string;
   onOpen: (item: StudentActivity) => void;
   onUndo: (item: StudentActivity) => void;
   undoing: boolean;
@@ -2232,6 +2260,7 @@ function CategorizedActivityList({
                   <div id={panelId}>
                     <ActivityList
                       items={activities}
+                      journalScope={journalScope}
                       onOpen={onOpen}
                       onUndo={onUndo}
                       undoing={undoing}
