@@ -1544,8 +1544,8 @@ function CompetitionDetail({
       .select('id,journaling_enabled')
       .eq('id', activeActivityId)
       .then(({ data, error }) => {
-        if (cancelled || error) return;
-        const row = data?.find((item: { id: string }) => item.id === activeActivityId);
+        if (cancelled || error || !Array.isArray(data)) return;
+        const row = data.find((item) => item.id === activeActivityId);
         if (!row) return;
         const journalingEnabled = row.journaling_enabled === true;
         setActive((current) =>
