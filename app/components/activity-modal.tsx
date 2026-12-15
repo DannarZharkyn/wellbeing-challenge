@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { type Dimension } from '../prototype-data';
 import { DimensionIcon, Icon } from '../ui';
 import { useModalBehavior } from './use-modal-behavior';
@@ -15,6 +15,7 @@ export type ActivityModalActivity = {
   duration: number;
   points: number;
   completed: boolean;
+  journalingEnabled?: boolean;
   completedAt?: string;
 };
 
@@ -89,18 +90,51 @@ export function ActivityModal({
   onClose,
   onComplete,
   timedControls,
+  journalScope,
 }: {
   activity: ActivityModalActivity;
   onClose: () => void;
   onComplete: (attemptToken?: string) => Promise<void>;
   timedControls?: TimedActivityControls;
+  journalScope?: string;
 }) {
   const [attempt, setAttempt] = useState<TimedActivityAttempt | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   useModalBehavior(() => void requestClose());
+  const journalId = useId();
+  const journalKey =
+    journalScope && (activity.journalingEnabled || activity.completed)
+      ? `wellbeing:journal:${journalScope}:${activity.id}`
+      : null;
+  const [savedJournal] = useState(() => {
+    try {
+      return journalKey ? (localStorage.getItem(journalKey) ?? '') : '';
+    } catch {
+      return '';
+    }
+  });
+  const [journalDraft, setJournalDraft] = useState(activity.type === 'Timed' ? '' : savedJournal);
+  const [timedJournalDraft, setTimedJournalDraft] = useState('');
+  const [retryJournalSave, setRetryJournalSave] = useState(false);
+  const [journalOpen, setJournalOpen] = useState(false);
   const timed = activity.type === 'Timed' && !activity.completed;
+  const journalEditorOpen = !activity.completed && journalOpen;
+  const journalButtonRef = useRef<HTMLButtonElement>(null);
+  const journalEditorRef = useRef<HTMLTextAreaElement>(null);
+  const restoreJournalFocus = useRef(false);
+
+  useEffect(() => {
+    if (journalEditorOpen) {
+      journalEditorRef.current?.focus();
+      restoreJournalFocus.current = true;
+    } else if (restoreJournalFocus.current) {
+      journalButtonRef.current?.focus();
+      restoreJournalFocus.current = false;
+    }
+  }, [journalEditorOpen]);
+
   const paused = Boolean(attempt?.pausedAt);
   const timerNow = attempt?.pausedAt ? new Date(attempt.pausedAt).getTime() : now;
   const remaining = attempt ? Math.max(0, new Date(attempt.readyAt).getTime() - timerNow) : 0;
@@ -156,6 +190,8 @@ export function ActivityModal({
     if (!attempt || !timedControls) return;
     removeAttempt(timedControls.storageKey);
     setAttempt(null);
+    setJournalDraft('');
+    setTimedJournalDraft('');
     try {
       await timedControls.cancel(attempt.token);
     } catch {
@@ -164,7 +200,7 @@ export function ActivityModal({
   }, [attempt, timedControls]);
 
   useEffect(() => {
-    if (!attempt) return;
+    if (!attempt || journalEditorOpen) return;
     const handleBack = () => {
       if (window.confirm('Leaving will reset your activity timer. Leave this activity?')) {
         void abandon();
@@ -175,10 +211,14 @@ export function ActivityModal({
     };
     window.addEventListener('popstate', handleBack);
     return () => window.removeEventListener('popstate', handleBack);
-  }, [abandon, attempt, onClose]);
+  }, [abandon, attempt, onClose, journalEditorOpen]);
 
   async function requestClose() {
     if (working) return;
+    if (journalEditorOpen) {
+      setJournalOpen(false);
+      return;
+    }
     if (attempt && !window.confirm('Leaving will reset your activity timer. Leave this activity?'))
       return;
     if (attempt) await abandon();
@@ -216,6 +256,8 @@ export function ActivityModal({
       if (!updated) {
         removeAttempt(timedControls.storageKey);
         setAttempt(null);
+        setJournalDraft('');
+        setTimedJournalDraft('');
         setError('This timer is no longer active. Start a new timer to continue.');
         return;
       }
@@ -230,13 +272,27 @@ export function ActivityModal({
     }
   }
 
-  async function complete() {
+  async function complete(entry = timed ? timedJournalDraft : '') {
+    if (working || (timed && !retryJournalSave && (!attempt || paused || remaining > 0))) return;
     setWorking(true);
     setError('');
     try {
-      await onComplete(attempt?.token);
-      if (timedControls) removeAttempt(timedControls.storageKey);
-      setAttempt(null);
+      if (!retryJournalSave) {
+        await onComplete(attempt?.token);
+        if (timedControls) removeAttempt(timedControls.storageKey);
+        setAttempt(null);
+      }
+      if (journalKey && entry) {
+        try {
+          localStorage.setItem(journalKey, entry);
+        } catch {
+          setRetryJournalSave(true);
+          setError(
+            'Activity completed. Your entry couldn’t be saved on this device. Try again before closing.',
+          );
+          return;
+        }
+      }
       onClose();
     } catch (completionError) {
       setError(
@@ -249,10 +305,28 @@ export function ActivityModal({
     }
   }
 
+  async function saveJournal() {
+    if (!journalKey || !journalDraft.trim() || working) return;
+    if (timed) {
+      setTimedJournalDraft(journalDraft);
+      setJournalOpen(false);
+      return;
+    }
+    await complete(journalDraft);
+  }
+
+  function toggleJournal() {
+    setError('');
+    setJournalOpen(!journalOpen);
+  }
+
+  const journalAvailable = journalKey && (activity.completed ? savedJournal : !timed || attempt);
+
   return (
     <div className="modal-backdrop" onMouseDown={() => void requestClose()}>
       <section
         className="activity-modal"
+        hidden={journalEditorOpen}
         role="dialog"
         aria-modal="true"
         aria-label={activity.title}
@@ -269,6 +343,22 @@ export function ActivityModal({
         <span className="modal-dimension">{activity.dimension}</span>
         <h2>{activity.title}</h2>
         <p>{activity.detail}</p>
+        {activity.completed && journalAvailable && (
+          <button
+            type="button"
+            className="activity-journal-toggle"
+            aria-expanded={journalOpen}
+            aria-controls={journalOpen ? journalId : undefined}
+            onClick={toggleJournal}
+          >
+            {journalOpen ? 'Hide journal entry' : 'Read your journal entry'}
+          </button>
+        )}
+        {activity.completed && journalOpen && (
+          <div id={journalId} className="activity-journal-entry">
+            {savedJournal}
+          </div>
+        )}
         <div className="modal-meta">
           <span>
             <Icon name="clock" />
@@ -304,28 +394,44 @@ export function ActivityModal({
                 height={86}
               />
             </div>
-            {remaining > 0 && (
-              <div className="activity-timer-controls">
-                <button
-                  type="button"
-                  className="activity-restart"
-                  aria-label="Restart timer"
-                  disabled={working}
-                  onClick={() => {
-                    if (window.confirm('Restart this activity timer?')) void start();
-                  }}
-                >
-                  <span aria-hidden="true">↺</span>
-                </button>
-                <button
-                  type="button"
-                  className="activity-pause"
-                  disabled={working}
-                  onClick={() => void togglePause()}
-                >
-                  <span aria-hidden="true">{paused ? '▶' : '❚❚'}</span>
-                  {paused ? 'Resume' : 'Pause'}
-                </button>
+            {(remaining > 0 || journalKey) && (
+              <div className="activity-timer-controls" data-has-journal={Boolean(journalKey)}>
+                {remaining > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="activity-restart"
+                      aria-label="Restart timer"
+                      disabled={working}
+                      onClick={() => {
+                        if (window.confirm('Restart this activity timer?')) void start();
+                      }}
+                    >
+                      <span aria-hidden="true">↺</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="activity-pause"
+                      disabled={working}
+                      onClick={() => void togglePause()}
+                    >
+                      <span aria-hidden="true">{paused ? '▶' : '❚❚'}</span>
+                      {paused ? 'Resume' : 'Pause'}
+                    </button>
+                  </>
+                )}
+                {journalKey && (
+                  <button
+                    ref={journalButtonRef}
+                    type="button"
+                    className="activity-pause"
+                    aria-haspopup="dialog"
+                    disabled={working}
+                    onClick={toggleJournal}
+                  >
+                    Journal in the app
+                  </button>
+                )}
               </div>
             )}
             <div className="activity-timer-status">
@@ -355,25 +461,116 @@ export function ActivityModal({
             )}
           </div>
         )}
+        {timed && attempt && timedJournalDraft && (
+          <small role="status">
+            Your entry will save on this device when you finish the activity.
+          </small>
+        )}
         {error && <p className="code-error">{error}</p>}
-        {(!attempt || remaining === 0) && (
-          <button
-            className="primary-button"
-            disabled={activity.completed || working}
-            onClick={() => void (timed && !attempt ? start() : complete())}
-          >
-            {activity.completed
-              ? 'Completed'
-              : working
-                ? 'Please wait…'
-                : timed && !attempt
-                  ? 'Start activity'
-                  : attempt
-                    ? 'Finish activity'
-                    : 'Complete activity'}
-          </button>
+        {!activity.completed && !timed && journalAvailable && !retryJournalSave ? (
+          <div className="activity-check-in-actions">
+            <button
+              ref={journalButtonRef}
+              type="button"
+              className="activity-pause"
+              aria-haspopup="dialog"
+              disabled={working}
+              onClick={toggleJournal}
+            >
+              Journal in the app
+            </button>
+            <button className="primary-button" disabled={working} onClick={() => void complete()}>
+              Complete activity
+            </button>
+          </div>
+        ) : (
+          (!attempt || remaining === 0) && (
+            <button
+              className="primary-button"
+              disabled={activity.completed || working || journalOpen}
+              onClick={() =>
+                void (timed && !attempt && !retryJournalSave
+                  ? start()
+                  : complete(retryJournalSave && !timed ? journalDraft : undefined))
+              }
+            >
+              {activity.completed
+                ? 'Completed'
+                : working
+                  ? 'Please wait…'
+                  : retryJournalSave
+                    ? 'Retry saving entry'
+                    : timed && !attempt
+                      ? 'Start activity'
+                      : attempt
+                        ? 'Finish activity'
+                        : 'Complete activity'}
+            </button>
+          )
         )}
       </section>
+      {journalEditorOpen && (
+        <section
+          className="activity-modal activity-journal-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={journalId}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="modal-close"
+            aria-label="Close journal"
+            disabled={working}
+            onClick={() => void requestClose()}
+          >
+            <Icon name="close" />
+          </button>
+          <h2 id={journalId}>Journal in the app</h2>
+          {timed && (
+            <p>
+              {paused
+                ? 'Your timer is paused.'
+                : remaining > 0
+                  ? 'Your timer is still running.'
+                  : 'Your timer has finished.'}
+            </p>
+          )}
+          <div className="activity-journal-editor">
+            <label htmlFor={`${journalId}-entry`}>Your journal entry</label>
+            <textarea
+              ref={journalEditorRef}
+              id={`${journalId}-entry`}
+              rows={6}
+              readOnly={working || retryJournalSave}
+              value={journalDraft}
+              onChange={(event) => setJournalDraft(event.target.value)}
+            />
+            <small>
+              {timed
+                ? 'Your entry saves in this browser after you finish the activity.'
+                : 'Your entry saves in this browser when you complete the activity.'}
+            </small>
+            {error && (
+              <p className="code-error" role="alert">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={working || !journalDraft.trim()}
+              onClick={() => void saveJournal()}
+            >
+              {timed
+                ? 'Keep draft'
+                : retryJournalSave
+                  ? 'Retry saving entry'
+                  : 'Save and complete activity'}
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

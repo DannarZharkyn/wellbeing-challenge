@@ -1216,6 +1216,32 @@ a {
   margin-right: 9px;
 }
 
+.activity-timer-controls[data-has-journal='true'] {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  gap: 6px;
+}
+
+.activity-timer-controls[data-has-journal='true'] .activity-restart {
+  flex: 0 0 44px;
+}
+
+.activity-timer-controls[data-has-journal='true'] .activity-pause {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  color: #000;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.activity-timer-controls[data-has-journal='true'] .activity-pause span {
+  margin-right: 4px;
+}
+
 .activity-timer-status {
   width: 100%;
   padding: 10px 14px;
@@ -3522,4 +3548,70 @@ body:has(.student-app) {
   .activity-mode-cards button {
     min-height: auto;
   }
+}
+
+.activity-journal-editor {
+  display: grid;
+  gap: 8px;
+}
+
+.activity-check-in-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 310px);
+  margin: 12px auto 0;
+  gap: 8px;
+}
+
+.activity-check-in-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: 9px;
+}
+
+.activity-journal-toggle {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 750;
+  text-decoration: underline;
+}
+
+.activity-journal-editor,
+.activity-journal-entry {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d7cbbb;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+
+.activity-journal-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #b5a99b;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.activity-journal-entry {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.activity-journal-modal h2 {
+  padding-inline-end: 38px;
 }

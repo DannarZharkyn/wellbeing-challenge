@@ -31,7 +31,95 @@ const controls = (readyAt: string): TimedActivityControls => ({
 });
 
 describe('ActivityModal', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it('saves gratitude locally, completes the check-in, and lets the student read it later', async () => {
+    const user = userEvent.setup();
+    const onComplete = jest.fn().mockResolvedValue(undefined);
+    const gratitude = {
+      ...activity,
+      title: 'Reflect on today',
+      type: 'Daily check-in',
+      journalingEnabled: true,
+    } as const;
+    const props = { onClose: jest.fn(), onComplete, journalScope: 'student:competition' };
+    const view = render(<ActivityModal {...props} activity={gratitude} />);
+
+    expect(screen.getByRole('button', { name: 'Complete activity' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Journal in the app' }));
+    expect(screen.getByRole('dialog', { name: 'Journal in the app' })).toBeVisible();
+    await user.type(screen.getByLabelText('Your journal entry'), 'A quiet afternoon');
+    await user.click(screen.getByRole('button', { name: 'Save and complete activity' }));
+    expect(onComplete).toHaveBeenCalledWith(undefined);
+
+    view.unmount();
+    render(<ActivityModal {...props} activity={{ ...gratitude, completed: true }} />);
+    await user.click(screen.getByRole('button', { name: 'Read your journal entry' }));
+    expect(screen.getByText('A quiet afternoon')).toBeVisible();
+  });
+
+  it.each(['cancel', 'finish'])('keeps a timed journal in memory until %s', async (action) => {
+    const user = userEvent.setup();
+    const onComplete = jest.fn().mockResolvedValue(undefined);
+    const clock = jest.spyOn(Date, 'now');
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    const readyAt = Date.now() + 60_000;
+    const journalKey = 'wellbeing:journal:student:competition:activity-1';
+    try {
+      const view = render(
+        <ActivityModal
+          activity={{ ...activity, title: 'Timed reflection', journalingEnabled: true }}
+          onClose={jest.fn()}
+          onComplete={onComplete}
+          journalScope="student:competition"
+          timedControls={controls(new Date(readyAt).toISOString())}
+        />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Journal in the app' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Start activity' }));
+      await user.click(screen.getByRole('button', { name: 'Journal in the app' }));
+      await user.type(screen.getByLabelText('Your journal entry'), 'A thought for today');
+      await user.click(screen.getByRole('button', { name: 'Keep draft' }));
+
+      expect(localStorage.getItem(journalKey)).toBeNull();
+      expect(screen.getByText('Activity in progress')).toBeVisible();
+      expect(onComplete).not.toHaveBeenCalled();
+
+      if (action === 'cancel') {
+        await user.click(screen.getByRole('button', { name: 'Cancel activity' }));
+        await user.click(screen.getByRole('button', { name: 'Start activity' }));
+        await user.click(screen.getByRole('button', { name: 'Journal in the app' }));
+        expect(screen.getByLabelText('Your journal entry')).toHaveValue('');
+        expect(localStorage.getItem(journalKey)).toBeNull();
+      } else {
+        clock.mockReturnValue(readyAt);
+        const finish = await screen.findByRole('button', { name: 'Finish activity' });
+        expect(localStorage.getItem(journalKey)).toBeNull();
+        await user.click(finish);
+        expect(onComplete).toHaveBeenCalledWith('attempt-1');
+        expect(localStorage.getItem(journalKey)).toBe('A thought for today');
+
+        view.unmount();
+        render(
+          <ActivityModal
+            activity={{ ...activity, completed: true }}
+            onClose={jest.fn()}
+            onComplete={onComplete}
+            journalScope="student:competition"
+          />,
+        );
+        await user.click(screen.getByRole('button', { name: 'Read your journal entry' }));
+        expect(screen.getByText('A thought for today')).toBeVisible();
+      }
+    } finally {
+      clock.mockRestore();
+      confirm.mockRestore();
+    }
+  });
 
   it('shows the activity instructions, duration, and points', () => {
     render(
