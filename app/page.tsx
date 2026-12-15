@@ -1860,7 +1860,9 @@ function CompetitionDetail({
       )}
       {active && (
         <ActivityModal
+          key={active.id}
           activity={active}
+          journalScope={`${profile.id}:${competition.id}`}
           onClose={() => setActive(null)}
           onComplete={(attemptToken) => complete(active, attemptToken)}
           timedControls={timedControls}
@@ -2089,6 +2091,7 @@ function mapActivity(row: Record<string, unknown>): StudentActivity {
     duration: Number(row.duration_minutes ?? 0),
     points: Number(row.points),
     completed: Boolean(row.completed),
+    journalingEnabled: row.journaling_enabled === true,
     completedAt: row.completed_at ? String(row.completed_at) : undefined,
   };
 }
