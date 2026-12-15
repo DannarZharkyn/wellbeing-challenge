@@ -152,6 +152,12 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
       case 'cancel_timed_activity':
         await fulfillJson(route, null);
         return;
+      case 'undo_activity_completion':
+        state.completed = false;
+        await fulfillJson(route, [
+          { participant_points: 0, completed_count: 0, activity_count: 1 },
+        ]);
+        return;
       case 'complete_timed_activity_with_progress':
         state.completed = true;
         await fulfillJson(route, [
@@ -361,6 +367,22 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(profileStats.getByText('50', { exact: true })).toBeVisible();
   await expect(profileStats.getByText('Points', { exact: true })).toBeVisible();
   await expect(profileStats.getByText('1', { exact: true })).toHaveCount(2);
+
+  await mobileNav.getByRole('button', { name: 'Challenges' }).click();
+  await page.getByRole('button', { name: /^Completed/ }).click();
+  await page.getByRole('button', { name: /Environmental/ }).click();
+  const undo = page.getByRole('button', {
+    name: 'Undo completion for Take a ten-minute mindful walk',
+  });
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await undo.click();
+  await expect(undo).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await undo.click();
+  await expect(undo).toHaveCount(0);
+  await expect(page.locator('.competition-detail').getByText('0%', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^To do/ }).click();
+  await expect(page.getByRole('heading', { name: 'Take a ten-minute mindful walk' })).toBeVisible();
 });
 
 test('administrators sign in at /admin, with no link to the student side', async ({ page }) => {

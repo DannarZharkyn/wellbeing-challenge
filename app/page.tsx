@@ -462,6 +462,7 @@ export default function StudentPlatform() {
     competitionId: string,
     activityId: string,
     progress: CompletionProgress,
+    completedAt?: string,
   ) {
     const update = (item: Competition) =>
       item.id === competitionId
@@ -478,7 +479,7 @@ export default function StudentPlatform() {
     setActivityCache((current) => ({
       ...current,
       [competitionId]: (current[competitionId] ?? []).map((item) =>
-        item.id === activityId ? { ...item, completed: true } : item,
+        item.id === activityId ? { ...item, completed: Boolean(completedAt), completedAt } : item,
       ),
     }));
   }
@@ -659,8 +660,8 @@ export default function StudentPlatform() {
                 setCompetitionsReady(false);
                 await loadCompetitions(profile.id);
               }}
-              onProgressChanged={(activityId, progress) =>
-                applyCompletion(selected.id, activityId, progress)
+              onProgressChanged={(activityId, progress, completedAt) =>
+                applyCompletion(selected.id, activityId, progress, completedAt)
               }
             />
           )}
@@ -1479,12 +1480,18 @@ function CompetitionDetail({
   onBack: () => void;
   onLeave: () => void;
   onTeamChanged: () => Promise<void>;
-  onProgressChanged: (activityId: string, progress: CompletionProgress) => void;
+  onProgressChanged: (
+    activityId: string,
+    progress: CompletionProgress,
+    completedAt?: string,
+  ) => void;
 }) {
   const client = getSupabaseBrowserClient();
   const ended = competition.status.toLowerCase() === 'ended';
   const waitingForTeam = !ended && competition.type === 'Group' && !competition.teamName;
   const [items, setItems] = useState<StudentActivity[]>(initialItems);
+  const [undoing, setUndoing] = useState(false);
+  const [undoError, setUndoError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [finalError, setFinalError] = useState('');
   const [active, setActive] = useState<StudentActivity | null>(null);
@@ -1573,12 +1580,56 @@ function CompetitionDetail({
     );
     const result = data?.[0];
     if (result)
+      onProgressChanged(
+        activity.id,
+        {
+          points: Number(result.participant_points),
+          completedCount: Number(result.completed_count),
+          activityCount: Number(result.activity_count),
+        },
+        now,
+      );
+  }
+
+  async function undoCompletion(activity: StudentActivity) {
+    if (!client || undoing || ended || !activity.completed) return;
+    if (
+      !window.confirm(
+        'Undo this completion? The activity will move back to To do and its earned points will be removed.',
+      )
+    )
+      return;
+
+    setUndoing(true);
+    setUndoError('');
+    try {
+      const { data, error } = await client.rpc('undo_activity_completion', {
+        p_profile_id: profile.id,
+        p_competition_id: competition.id,
+        p_activity_id: activity.id,
+      });
+      const result = data?.[0];
+      if (error || !result) throw new Error(error?.message ?? 'Please try again.');
+
+      setItems((current) =>
+        current.map((item) =>
+          item.id === activity.id ? { ...item, completed: false, completedAt: undefined } : item,
+        ),
+      );
       onProgressChanged(activity.id, {
         points: Number(result.participant_points),
         completedCount: Number(result.completed_count),
         activityCount: Number(result.activity_count),
       });
+    } catch (error) {
+      setUndoError(
+        `Could not undo completion. ${error instanceof Error ? error.message : 'Please try again.'}`,
+      );
+    } finally {
+      setUndoing(false);
+    }
   }
+
   const startTimedActivity = useCallback(
     async (activityId: string): Promise<TimedActivityAttempt> => {
       const { data, error } = await client!.rpc('start_timed_activity', {
@@ -1783,12 +1834,22 @@ function CompetitionDetail({
               ended ? 'Your activity history from this challenge' : 'Browse by wellbeing dimension'
             }
           />
+          {undoError && (
+            <div className="library-error" role="alert">
+              {undoError}
+            </div>
+          )}
           {loadError ? (
             <div className="library-error">{loadError}</div>
           ) : ended ? (
             <ActivityList items={completedItems} onOpen={setActive} />
           ) : (
-            <CategorizedActivityList items={items} onOpen={setActive} />
+            <CategorizedActivityList
+              items={items}
+              onOpen={setActive}
+              onUndo={undoCompletion}
+              undoing={undoing}
+            />
           )}
         </>
       )}
@@ -2034,9 +2095,13 @@ function mapActivity(row: Record<string, unknown>): StudentActivity {
 function ActivityList({
   items,
   onOpen,
+  onUndo,
+  undoing = false,
 }: {
   items: StudentActivity[];
   onOpen?: (item: StudentActivity) => void;
+  onUndo?: (item: StudentActivity) => void;
+  undoing?: boolean;
 }) {
   return (
     <div className="quick-actions">
@@ -2056,9 +2121,26 @@ function ActivityList({
               </small>
             </div>
             {onOpen && (
-              <button aria-label={`View ${item.title}`} onClick={() => onOpen(item)}>
-                {item.completed ? <Icon name="check" /> : <Icon name="chevron" />}
-              </button>
+              <div className="activity-row-actions">
+                <button
+                  type="button"
+                  disabled={undoing}
+                  aria-label={`View ${item.title}`}
+                  onClick={() => onOpen(item)}
+                >
+                  {item.completed ? <Icon name="check" /> : <Icon name="chevron" />}
+                </button>
+                {item.completed && onUndo && (
+                  <button
+                    type="button"
+                    disabled={undoing}
+                    aria-label={`Undo completion for ${item.title}`}
+                    onClick={() => onUndo(item)}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                )}
+              </div>
             )}
           </article>
         ))
@@ -2073,9 +2155,13 @@ function ActivityList({
 function CategorizedActivityList({
   items,
   onOpen,
+  onUndo,
+  undoing,
 }: {
   items: StudentActivity[];
   onOpen: (item: StudentActivity) => void;
+  onUndo: (item: StudentActivity) => void;
+  undoing: boolean;
 }) {
   const [view, setView] = useState<'todo' | 'completed'>('todo');
   /* DESIGN DECISION: Dimensions start collapsed so students can scan the list and open only the
@@ -2141,7 +2227,12 @@ function CategorizedActivityList({
                 </header>
                 {open && (
                   <div id={panelId}>
-                    <ActivityList items={activities} onOpen={onOpen} />
+                    <ActivityList
+                      items={activities}
+                      onOpen={onOpen}
+                      onUndo={onUndo}
+                      undoing={undoing}
+                    />
                   </div>
                 )}
               </section>

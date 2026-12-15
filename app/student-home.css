@@ -1065,3 +1065,12 @@ body .student-app {
     transform: none;
   }
 }
+
+.activity-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.activity-row-actions button {
+  color: #000;
+}
