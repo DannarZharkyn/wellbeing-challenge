@@ -79,6 +79,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <path d="M12 5v14M5 12h14" />
       </>
     ),
+    eye: (
+      <>
+        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" />
+        <circle cx="12" cy="12" r="2.5" />
+      </>
+    ),
     check: <path d="m5 12 4 4L19 6" />,
     alert: (
       <>

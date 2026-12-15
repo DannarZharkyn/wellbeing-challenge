@@ -41,14 +41,16 @@ type StoredTimedAttempt = {
   token: string;
 };
 
-function completionDate(value: string) {
-  return new Date(value).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+export function journalStorageKey(scope: string, activityId: string) {
+  return `wellbeing:journal:${scope}:${activityId}`;
+}
+
+export function readSavedJournal(scope: string, activityId: string) {
+  try {
+    return localStorage.getItem(journalStorageKey(scope, activityId)) ?? '';
+  } catch {
+    return '';
+  }
 }
 
 function countdown(value: number) {
@@ -106,16 +108,12 @@ export function ActivityModal({
   const journalId = useId();
   const journalKey =
     journalScope && (activity.journalingEnabled || activity.completed)
-      ? `wellbeing:journal:${journalScope}:${activity.id}`
+      ? journalStorageKey(journalScope, activity.id)
       : null;
-  const [savedJournal] = useState(() => {
-    try {
-      return journalKey ? (localStorage.getItem(journalKey) ?? '') : '';
-    } catch {
-      return '';
-    }
-  });
-  const [journalDraft, setJournalDraft] = useState(activity.type === 'Timed' ? '' : savedJournal);
+  const [savedJournal] = useState(() =>
+    journalScope && journalKey ? readSavedJournal(journalScope, activity.id) : '',
+  );
+  const [journalDraft, setJournalDraft] = useState('');
   const [timedJournalDraft, setTimedJournalDraft] = useState('');
   const [retryJournalSave, setRetryJournalSave] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
@@ -320,7 +318,40 @@ export function ActivityModal({
     setJournalOpen(!journalOpen);
   }
 
-  const journalAvailable = journalKey && (activity.completed ? savedJournal : !timed || attempt);
+  const journalAvailable = journalKey && (!timed || attempt);
+
+  if (activity.completed && savedJournal.trim()) {
+    return (
+      <div className="modal-backdrop" onMouseDown={onClose}>
+        <section
+          className="activity-modal activity-journal-modal activity-journal-reader"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Journal for ${activity.title}`}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <button className="modal-close" aria-label="Close journal" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+          <h2>{activity.title}</h2>
+          <button
+            type="button"
+            className="secondary-button activity-journal-read"
+            aria-expanded={journalOpen}
+            aria-controls={journalOpen ? journalId : undefined}
+            onClick={toggleJournal}
+          >
+            {journalOpen ? 'Hide journal entry' : 'Read your journal entry'}
+          </button>
+          {journalOpen && (
+            <div id={journalId} className="activity-journal-entry">
+              {savedJournal}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="modal-backdrop" onMouseDown={() => void requestClose()}>
@@ -343,30 +374,12 @@ export function ActivityModal({
         <span className="modal-dimension">{activity.dimension}</span>
         <h2>{activity.title}</h2>
         <p>{activity.detail}</p>
-        {activity.completed && journalAvailable && (
-          <button
-            type="button"
-            className="activity-journal-toggle"
-            aria-expanded={journalOpen}
-            aria-controls={journalOpen ? journalId : undefined}
-            onClick={toggleJournal}
-          >
-            {journalOpen ? 'Hide journal entry' : 'Read your journal entry'}
-          </button>
-        )}
-        {activity.completed && journalOpen && (
-          <div id={journalId} className="activity-journal-entry">
-            {savedJournal}
-          </div>
-        )}
         <div className="modal-meta">
           <span>
             <Icon name="clock" />
-            {activity.completedAt
-              ? completionDate(activity.completedAt)
-              : activity.type === 'Timed'
-                ? `${activity.duration} ${activity.duration === 1 ? 'minute' : 'minutes'}`
-                : 'Daily check-in'}
+            {activity.type === 'Timed'
+              ? `${activity.duration} ${activity.duration === 1 ? 'minute' : 'minutes'}`
+              : 'Daily check-in'}
           </span>
           <span>
             <Icon name="spark" />
