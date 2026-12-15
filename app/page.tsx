@@ -1531,6 +1531,33 @@ function CompetitionDetail({
       // Missing or invalid tab state means there is no resumable timer in this tab.
     }
   }, [active, competition.id, ended, items, timerStorageKey]);
+  const activeActivityId = active && !active.completed ? active.id : null;
+  useEffect(() => {
+    if (!client || !activeActivityId) return;
+    let cancelled = false;
+    // The cached list keeps navigation fast. Recheck the library setting when an activity opens.
+    void client
+      .rpc('list_enrolled_activities', {
+        p_profile_id: profile.id,
+        p_competition_id: competition.id,
+      })
+      .select('id,journaling_enabled')
+      .eq('id', activeActivityId)
+      .then(({ data, error }) => {
+        if (cancelled || error) return;
+        const row = data?.find((item: { id: string }) => item.id === activeActivityId);
+        if (!row) return;
+        const journalingEnabled = row.journaling_enabled === true;
+        setActive((current) =>
+          current?.id === activeActivityId && current.journalingEnabled !== journalingEnabled
+            ? { ...current, journalingEnabled }
+            : current,
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeActivityId, client, competition.id, profile.id]);
   useEffect(() => {
     if (!ended) return;
     client

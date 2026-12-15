@@ -10,6 +10,7 @@ type JourneyState = {
   completed: boolean;
   termsAccepted: boolean;
   failChallengeLookup?: boolean;
+  journalingEnabled?: boolean;
 };
 
 const competition = {
@@ -134,6 +135,7 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
         await fulfillJson(route, [
           {
             ...activity,
+            journaling_enabled: state.journalingEnabled ?? false,
             completed: state.completed,
             completed_at: state.completed ? '2026-11-18T17:00:00.000Z' : null,
           },
@@ -337,6 +339,8 @@ test('a new student registers, joins a challenge, and completes an activity', as
   const activityBounds = await activityButton.boundingBox();
   const navBounds = await page.locator('.mobile-nav').boundingBox();
   expect(activityBounds!.y + activityBounds!.height).toBeLessThanOrEqual(navBounds!.y);
+  // An admin enables journaling after this student has already loaded the competition.
+  state.journalingEnabled = true;
   await activityButton.click();
 
   await expect(
@@ -345,6 +349,9 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(page.getByText('50 points')).toBeVisible();
   await page.getByRole('button', { name: 'Start activity' }).click();
   await expect(page.getByText('Activity time complete')).toBeVisible();
+  await page.getByRole('button', { name: 'Journal in the app' }).click();
+  await page.getByLabel('Your journal entry').fill('I noticed the trees changing color.');
+  await page.getByRole('button', { name: 'Keep draft' }).click();
   await page.getByRole('button', { name: 'Finish activity' }).click();
 
   await expect(page.locator('.competition-detail').getByText('100%')).toBeVisible();
@@ -372,12 +379,6 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.getByRole('button', { name: /^Completed/ }).click();
   await page.getByRole('button', { name: /Environmental/ }).click();
   const journalKey = `wellbeing:journal:${profileId}:${competitionId}:${activityId}`;
-  await page.evaluate(
-    (key) => localStorage.setItem(key, 'I noticed the trees changing color.'),
-    journalKey,
-  );
-  await page.getByRole('button', { name: /Environmental/ }).click();
-  await page.getByRole('button', { name: /Environmental/ }).click();
   await page.getByRole('button', { name: `View journal for ${activity.title}` }).click();
   await page.getByRole('button', { name: 'Read your journal entry' }).click();
   await expect(page.getByText('I noticed the trees changing color.')).toBeVisible();
