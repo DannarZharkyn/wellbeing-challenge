@@ -1757,7 +1757,9 @@ function AssignedActivities({
   useEffect(() => {
     getSupabaseBrowserClient()
       ?.from('event_activities')
-      .select('activities(id,title,description,dimension,completion_type,duration_minutes,points)')
+      .select(
+        'activities(id,title,description,dimension,completion_type,duration_minutes,points,journaling_enabled)',
+      )
       .eq('competition_id', competitionId)
       .then(({ data }) => {
         const mapped = (data ?? []).flatMap((row) => {
@@ -1779,6 +1781,7 @@ function AssignedActivities({
                       : ('Daily check-in' as const),
                   duration: Number(activity.duration_minutes ?? 0),
                   points: Number(activity.points),
+                  journalingEnabled: activity.journaling_enabled === true,
                 },
               ]
             : [];
@@ -1957,6 +1960,7 @@ type LibraryActivity = {
   dimension: Dimension;
   type: 'Timed' | 'Daily check-in';
   duration: number;
+  journalingEnabled: boolean;
   points: number;
 };
 
@@ -1964,6 +1968,7 @@ function ActivityLibrary({ notify }: { notify: (m: string) => void }) {
   const fallback: LibraryActivity[] = activities.map((activity) => ({
     ...activity,
     id: String(activity.id),
+    journalingEnabled: false,
   }));
   const supabase = getSupabaseBrowserClient();
   const [items, setItems] = useState<LibraryActivity[]>(fallback);
@@ -1981,7 +1986,9 @@ function ActivityLibrary({ notify }: { notify: (m: string) => void }) {
     if (!supabase) return;
     supabase
       .from('activities')
-      .select('id,title,description,dimension,completion_type,duration_minutes,points')
+      .select(
+        'id,title,description,dimension,completion_type,duration_minutes,points,journaling_enabled',
+      )
       .eq('is_active', true)
       .order('created_at')
       .then(({ data, error }) => {
@@ -1999,6 +2006,7 @@ function ActivityLibrary({ notify }: { notify: (m: string) => void }) {
             type: row.completion_type === 'timed' ? 'Timed' : 'Daily check-in',
             duration: row.duration_minutes ?? 0,
             points: row.points,
+            journalingEnabled: row.journaling_enabled === true,
           })),
         );
         setLoading(false);
@@ -2027,8 +2035,11 @@ function ActivityLibrary({ notify }: { notify: (m: string) => void }) {
         completion_type: input.type === 'Timed' ? 'timed' : 'daily_check_in',
         duration_minutes: input.type === 'Timed' ? input.duration : null,
         points: input.points,
+        journaling_enabled: input.journalingEnabled,
       })
-      .select('id,title,description,dimension,completion_type,duration_minutes,points')
+      .select(
+        'id,title,description,dimension,completion_type,duration_minutes,points,journaling_enabled',
+      )
       .single();
     if (error) {
       notify(`Could not create activity: ${error.message}`);
@@ -2044,6 +2055,7 @@ function ActivityLibrary({ notify }: { notify: (m: string) => void }) {
         type: data.completion_type === 'timed' ? 'Timed' : 'Daily check-in',
         duration: data.duration_minutes ?? 0,
         points: data.points,
+        journalingEnabled: data.journaling_enabled === true,
       },
     ]);
     setCreateOpen(false);
@@ -2062,6 +2074,7 @@ function ActivityLibrary({ notify }: { notify: (m: string) => void }) {
           completion_type: input.type === 'Timed' ? 'timed' : 'daily_check_in',
           duration_minutes: input.type === 'Timed' ? input.duration : null,
           points: input.points,
+          journaling_enabled: input.journalingEnabled,
           updated_at: new Date().toISOString(),
         })
         .eq('id', editing.id);
@@ -2204,6 +2217,7 @@ function ActivityModal({
   const [dimension, setDimension] = useState<Dimension>(activity?.dimension ?? 'Environmental');
   const [type, setType] = useState<'Timed' | 'Daily check-in'>(activity?.type ?? 'Daily check-in');
   const [points, setPoints] = useState(activity?.points ?? 30);
+  const [journalingEnabled, setJournalingEnabled] = useState(activity?.journalingEnabled ?? false);
   const [duration, setDuration] = useState(activity?.duration || 10);
   const valid =
     title.trim().length >= 2 &&
@@ -2293,6 +2307,14 @@ function ActivityModal({
               />
             </label>
           </div>
+          <label className="activity-journaling-option">
+            <input
+              type="checkbox"
+              checked={journalingEnabled}
+              onChange={(event) => setJournalingEnabled(event.target.checked)}
+            />
+            Offer journaling in the app
+          </label>
         </div>
         <footer>
           <button className="secondary-button" onClick={onClose}>
@@ -2309,6 +2331,7 @@ function ActivityModal({
                 type,
                 duration: type === 'Timed' ? duration : 0,
                 points,
+                journalingEnabled,
               })
             }
           >
