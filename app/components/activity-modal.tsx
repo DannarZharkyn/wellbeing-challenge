@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { type Dimension } from '../prototype-data';
 import { DimensionIcon, Icon } from '../ui';
+import { useModalBehavior } from './use-modal-behavior';
 
 export type ActivityModalActivity = {
   id: string;
@@ -98,6 +99,7 @@ export function ActivityModal({
   const [now, setNow] = useState(() => Date.now());
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  useModalBehavior(() => void requestClose());
   const timed = activity.type === 'Timed' && !activity.completed;
   const paused = Boolean(attempt?.pausedAt);
   const timerNow = attempt?.pausedAt ? new Date(attempt.pausedAt).getTime() : now;
@@ -249,7 +251,13 @@ export function ActivityModal({
 
   return (
     <div className="modal-backdrop" onMouseDown={() => void requestClose()}>
-      <section className="activity-modal" onMouseDown={(event) => event.stopPropagation()}>
+      <section
+        className="activity-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={activity.title}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <button
           className="modal-close"
           aria-label="Close activity"

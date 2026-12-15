@@ -11,12 +11,13 @@ import './globals.css';
 import './admin-parity.css';
 import './ux-cleanup.css';
 
-export const viewport: Viewport = { viewportFit: 'cover' };
+export const viewport: Viewport = { viewportFit: 'cover', themeColor: '#ffffff' };
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
   title: 'Wellbeing Challenge',
   description: 'Small steps toward better wellbeing, together.',
+  appleWebApp: { capable: true, title: 'Wellbeing', statusBarStyle: 'default' },
   openGraph: {
     title: 'Wellbeing Challenge',
     description: 'Small steps. Stronger together.',

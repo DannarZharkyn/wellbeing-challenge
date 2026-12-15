@@ -1069,7 +1069,7 @@ html[data-saved-admin] .admin-session-check + * {
   border-radius: 10px;
   background: #fff;
   color: #26332e;
-  font-size: 14px;
+  font-size: 16px;
 }
 .registration-form > .primary-button {
   width: 100%;
@@ -1552,10 +1552,12 @@ html[data-saved-admin] .admin-session-check + * {
   font-size: 13px;
   font-weight: 800;
 }
-.student-log-out:hover {
-  border-color: #d7a7a7;
-  background: #fff7f7;
-  color: #b42318;
+@media (hover: hover) {
+  .student-log-out:hover {
+    border-color: #d7a7a7;
+    background: #fff7f7;
+    color: #b42318;
+  }
 }
 .leave-challenge {
   width: 100%;
@@ -1568,8 +1570,10 @@ html[data-saved-admin] .admin-session-check + * {
   font-size: 13px;
   font-weight: 800;
 }
-.leave-challenge:hover {
-  background: #fff1f2;
+@media (hover: hover) {
+  .leave-challenge:hover {
+    background: #fff1f2;
+  }
 }
 .categorized-activities {
   min-width: 0;
@@ -2039,10 +2043,12 @@ html[data-saved-admin] .admin-session-check + * {
     transform 0.18s,
     box-shadow 0.18s;
 }
-.past-challenge-card:hover {
-  transform: translateY(-1px);
-  border-color: #a9bcb4;
-  box-shadow: 0 8px 22px #263c3310;
+@media (hover: hover) {
+  .past-challenge-card:hover {
+    transform: translateY(-1px);
+    border-color: #a9bcb4;
+    box-shadow: 0 8px 22px #263c3310;
+  }
 }
 .past-challenge-icon {
   width: 42px;
@@ -2669,10 +2675,12 @@ html[data-saved-admin] .admin-session-check + * {
   text-align: left;
   box-shadow: 0 3px 10px #2f6f6209;
 }
-.team-choice-grid button:hover {
-  border-color: #7da99a;
-  background: #e4f2eb;
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .team-choice-grid button:hover {
+    border-color: #7da99a;
+    background: #e4f2eb;
+    transform: translateY(-1px);
+  }
 }
 .team-choice-grid button > svg {
   grid-row: 1/3;

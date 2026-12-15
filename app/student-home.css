@@ -987,3 +987,81 @@ body .student-app {
 .discover-description[data-expanded='true'] {
   display: grid;
 }
+
+/* Native-feeling touch behaviour for the student app. */
+html:has(.student-app) {
+  overscroll-behavior-y: none;
+}
+
+body .student-app {
+  min-height: 100dvh;
+}
+
+.student-app :is(button, a, [role='button']) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.student-app .mobile-nav {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.student-app :is(button, a):not(:disabled):active {
+  opacity: 0.7;
+}
+
+.student-app :is(.mobile-nav button, .primary-button, .secondary-button):not(:disabled):active {
+  transform: scale(0.96);
+}
+
+/* Messages appear above the tab bar, centred on the app column. */
+.student-app .toast {
+  left: 50%;
+  right: auto;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: min(398px, calc(100vw - 32px));
+  transform: translateX(-50%);
+}
+
+/* On phones, dialogs rise from the bottom edge as sheets. */
+@media (max-width: 600px) {
+  .student-app .modal-backdrop {
+    align-items: end;
+    justify-items: stretch;
+    padding: 0;
+    animation: backdrop-in 0.2s ease-out;
+  }
+
+  .student-app .modal-backdrop > section {
+    width: 100%;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-app .modal-backdrop,
+  .student-app .modal-backdrop > section {
+    animation: none;
+  }
+
+  .student-app :is(.mobile-nav button, .primary-button, .secondary-button):active {
+    transform: none;
+  }
+}

@@ -2710,7 +2710,7 @@ body:has(.student-app) {
   color: var(--green);
 }
 .student-app .mobile-nav small {
-  font-size: 7px;
+  font-size: 10px;
 }
 .student-app .welcome-row {
   align-items: center;

@@ -7,7 +7,7 @@ import {
   rankingTrophy,
   terrierRibbon,
 } from '../lib/student-artwork';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Dimension } from './prototype-data';
 import './student-home.css';
 import { DimensionIcon, Icon, Logo } from './ui';
@@ -28,6 +28,7 @@ import {
   type TimedActivityAttempt,
 } from './components/activity-modal';
 import { FieldError, FormAlert } from './components/form-message';
+import { useModalBehavior } from './components/use-modal-behavior';
 import { ParticipantAgreement, participantTermsVersion } from './components/participant-agreement';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/select';
 import { StudentSkeleton } from './components/skeleton';
@@ -189,7 +190,19 @@ export default function StudentPlatform() {
   const [joinPreview, setJoinPreview] = useState<Competition | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
   const [message, setMessage] = useState('');
+  // Each tab (and each open challenge) keeps its own scroll position, like a native tab bar.
+  const scrollPositions = useRef<Record<string, number>>({});
+  const viewKey = selected ? `detail:${selected.id}` : tab;
+  const shownViewKey = useRef(viewKey);
+  const rememberScroll = useCallback(() => {
+    scrollPositions.current[shownViewKey.current] = window.scrollY;
+  }, []);
+  useLayoutEffect(() => {
+    shownViewKey.current = viewKey;
+    window.scrollTo(0, scrollPositions.current[viewKey] ?? 0);
+  }, [viewKey]);
   const syncRoute = useCallback(() => {
+    rememberScroll();
     const path = window.location.pathname;
     const detailId = path.match(/^\/challenges\/([^/]+)$/)?.[1] ?? null;
     const routeTab: StudentTab = path.startsWith('/challenges')
@@ -204,8 +217,9 @@ export default function StudentPlatform() {
     setRouteCompetitionId(detailId);
     if (detailId) localStorage.setItem(studentCompetitionKey, detailId);
     else setSelected(null);
-  }, []);
+  }, [rememberScroll]);
   useEffect(() => {
+    window.history.scrollRestoration = 'manual';
     const timer = window.setTimeout(() => {
       const stored = localStorage.getItem(studentProfileKey);
       if (stored) {
@@ -375,6 +389,7 @@ export default function StudentPlatform() {
     setTab('Home');
     setRouteCompetitionId(null);
     setSelected(null);
+    scrollPositions.current = {};
     window.scrollTo(0, 0);
     setCompetitionsReady(false);
     setTermsReady(false);
@@ -467,13 +482,16 @@ export default function StudentPlatform() {
       ),
     }));
   }
+  /* Switching tabs replaces the history entry, as a native tab bar does: "back" leaves an open
+     challenge but does not walk through previously visited tabs. */
   function navigate(value: StudentTab, restoreCompetition = true) {
     const savedId = localStorage.getItem(studentCompetitionKey);
     const savedCompetition =
       value === 'My Challenges' && restoreCompetition && savedId
         ? joined.find((item) => item.id === savedId)
         : undefined;
-    window.history.pushState(
+    rememberScroll();
+    window.history.replaceState(
       {},
       '',
       savedCompetition ? `/challenges/${savedCompetition.id}` : tabPaths[value],
@@ -482,21 +500,40 @@ export default function StudentPlatform() {
     if (value === 'Ranking') setRankingVisited(true);
     setRouteCompetitionId(savedCompetition?.id ?? null);
     setSelected(savedCompetition ?? null);
-    window.scrollTo(0, 0);
+  }
+  // Tapping the tab that is already active returns to its root, then scrolls it to the top.
+  function selectTab(value: StudentTab) {
+    if (value !== tab) {
+      navigate(value);
+      return;
+    }
+    if (selected) {
+      closeCompetition();
+      return;
+    }
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
   function openCompetition(item: Competition) {
-    window.history.pushState({}, '', `/challenges/${item.id}`);
+    rememberScroll();
+    delete scrollPositions.current[`detail:${item.id}`];
+    window.history.pushState({ detail: true }, '', `/challenges/${item.id}`);
     setTab('My Challenges');
     setRouteCompetitionId(item.id);
     setSelected(item);
     localStorage.setItem(studentCompetitionKey, item.id);
-    window.scrollTo(0, 0);
   }
   function closeCompetition() {
-    window.history.pushState({}, '', tabPaths['My Challenges']);
+    localStorage.removeItem(studentCompetitionKey);
+    // A challenge opened from the list sits on top of it in history: go back to that entry.
+    if ((window.history.state as { detail?: boolean } | null)?.detail) {
+      window.history.back();
+      return;
+    }
+    rememberScroll();
+    window.history.replaceState({}, '', tabPaths['My Challenges']);
     setRouteCompetitionId(null);
     setSelected(null);
-    localStorage.removeItem(studentCompetitionKey);
   }
   function logOut() {
     competitionLoadId.current++;
@@ -517,6 +554,7 @@ export default function StudentPlatform() {
     setSelected(null);
     setCompetitionsReady(false);
     setTab('Home');
+    scrollPositions.current = {};
     window.history.replaceState({}, '', tabPaths.Home);
   }
   if (profile && (!termsReady || (termsAccepted && !competitionsReady))) return <StudentSkeleton />;
@@ -570,11 +608,17 @@ export default function StudentPlatform() {
     >
       <header className="student-header">
         <Logo />
-        <button className="avatar-button">{initials}</button>
+        <button
+          className="avatar-button"
+          aria-label="Open profile"
+          onClick={() => navigate('Profile')}
+        >
+          {initials}
+        </button>
       </header>
       <div className="student-layout">
         <nav className="student-nav">
-          <Navigation tab={tab} onChange={navigate} />
+          <Navigation tab={tab} onChange={selectTab} />
         </nav>
         <section className="student-content">
           <div hidden={tab !== 'Home' || Boolean(selected)}>
@@ -623,7 +667,7 @@ export default function StudentPlatform() {
         </section>
       </div>
       <nav className="mobile-nav">
-        <Navigation tab={tab} mobile onChange={navigate} />
+        <Navigation tab={tab} mobile onChange={selectTab} />
       </nav>
       {joinPreview && (
         <JoinPreviewModal
@@ -689,6 +733,7 @@ function Navigation({
         <button
           key={label}
           className={tab === label ? 'active' : ''}
+          aria-current={tab === label ? 'page' : undefined}
           onClick={() => onChange(label)}
         >
           <Icon name={icon} />
@@ -1247,6 +1292,7 @@ function JoinPreviewModal({
   onConfirm: () => void;
 }) {
   const [preview, setPreview] = useState<JoinPreview | null>(null);
+  useModalBehavior(onClose);
   useEffect(() => {
     getSupabaseBrowserClient()
       ?.rpc('get_competition_join_preview', { p_competition_id: competition.id })
@@ -1256,8 +1302,14 @@ function JoinPreviewModal({
   }, [competition.id]);
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <section className="join-preview-modal" onMouseDown={(event) => event.stopPropagation()}>
-        <button className="modal-close" onClick={onClose}>
+      <section
+        className="join-preview-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={competition.name}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <button className="modal-close" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </button>
         <span className="type-pill">
@@ -1310,6 +1362,7 @@ function CodeModal({
   } | null>(null);
   const [preview, setPreview] = useState<JoinPreview | null>(null);
   const [error, setError] = useState('');
+  useModalBehavior(onClose);
   async function find() {
     const { data, error: findError } = await client!.rpc('find_competition_by_code', {
       p_code: code,
@@ -1344,8 +1397,14 @@ function CodeModal({
   }
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <section className="group-code-modal" onMouseDown={(event) => event.stopPropagation()}>
-        <button className="modal-close" onClick={onClose}>
+      <section
+        className="group-code-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Enter code"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <button className="modal-close" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </button>
         <CodeTicket />
