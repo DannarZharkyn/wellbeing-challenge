@@ -114,11 +114,14 @@ export function ActivityModal({
     journalScope && journalKey ? readSavedJournal(journalScope, activity.id) : '',
   );
   const [journalDraft, setJournalDraft] = useState('');
-  const [timedJournalDraft, setTimedJournalDraft] = useState('');
   const [retryJournalSave, setRetryJournalSave] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const timed = activity.type === 'Timed' && !activity.completed;
   const journalEditorOpen = !activity.completed && journalOpen;
+  const hasTimedDraft = timed && Boolean(journalDraft.trim());
+  const leaveTimerMessage = hasTimedDraft
+    ? 'Cancel this activity and discard your draft?'
+    : 'Leaving will reset your activity timer. Leave this activity?';
   const journalButtonRef = useRef<HTMLButtonElement>(null);
   const journalEditorRef = useRef<HTMLTextAreaElement>(null);
   const restoreJournalFocus = useRef(false);
@@ -189,7 +192,6 @@ export function ActivityModal({
     removeAttempt(timedControls.storageKey);
     setAttempt(null);
     setJournalDraft('');
-    setTimedJournalDraft('');
     try {
       await timedControls.cancel(attempt.token);
     } catch {
@@ -200,7 +202,7 @@ export function ActivityModal({
   useEffect(() => {
     if (!attempt || journalEditorOpen) return;
     const handleBack = () => {
-      if (window.confirm('Leaving will reset your activity timer. Leave this activity?')) {
+      if (window.confirm(leaveTimerMessage)) {
         void abandon();
         onClose();
       } else {
@@ -209,7 +211,7 @@ export function ActivityModal({
     };
     window.addEventListener('popstate', handleBack);
     return () => window.removeEventListener('popstate', handleBack);
-  }, [abandon, attempt, onClose, journalEditorOpen]);
+  }, [abandon, attempt, onClose, journalEditorOpen, leaveTimerMessage]);
 
   async function requestClose() {
     if (working) return;
@@ -217,8 +219,7 @@ export function ActivityModal({
       setJournalOpen(false);
       return;
     }
-    if (attempt && !window.confirm('Leaving will reset your activity timer. Leave this activity?'))
-      return;
+    if (attempt && !window.confirm(leaveTimerMessage)) return;
     if (attempt) await abandon();
     onClose();
   }
@@ -255,7 +256,6 @@ export function ActivityModal({
         removeAttempt(timedControls.storageKey);
         setAttempt(null);
         setJournalDraft('');
-        setTimedJournalDraft('');
         setError('This timer is no longer active. Start a new timer to continue.');
         return;
       }
@@ -270,7 +270,7 @@ export function ActivityModal({
     }
   }
 
-  async function complete(entry = timed ? timedJournalDraft : '') {
+  async function complete(entry = hasTimedDraft ? journalDraft : '') {
     if (working || (timed && !retryJournalSave && (!attempt || paused || remaining > 0))) return;
     setWorking(true);
     setError('');
@@ -306,7 +306,6 @@ export function ActivityModal({
   async function saveJournal() {
     if (!journalKey || !journalDraft.trim() || working) return;
     if (timed) {
-      setTimedJournalDraft(journalDraft);
       setJournalOpen(false);
       return;
     }
@@ -474,7 +473,7 @@ export function ActivityModal({
             )}
           </div>
         )}
-        {timed && attempt && timedJournalDraft && (
+        {attempt && hasTimedDraft && (
           <small role="status">
             Your entry will save on this device when you finish the activity.
           </small>
@@ -561,7 +560,7 @@ export function ActivityModal({
             />
             <small>
               {timed
-                ? 'Your entry saves in this browser after you finish the activity.'
+                ? 'Your draft stays here while the page is open. Finish the activity to save it in this browser. Refreshing or closing the tab clears the draft.'
                 : 'Your entry saves in this browser when you complete the activity.'}
             </small>
             {error && (

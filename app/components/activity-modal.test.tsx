@@ -83,13 +83,20 @@ describe('ActivityModal', () => {
       await user.click(screen.getByRole('button', { name: 'Start activity' }));
       await user.click(screen.getByRole('button', { name: 'Journal in the app' }));
       await user.type(screen.getByLabelText('Your journal entry'), 'A thought for today');
-      await user.click(screen.getByRole('button', { name: 'Keep draft' }));
+      await user.click(screen.getByRole('button', { name: 'Close journal' }));
+      await user.click(screen.getByRole('button', { name: 'Journal in the app' }));
+      expect(screen.getByLabelText('Your journal entry')).toHaveValue('A thought for today');
+      await user.click(screen.getByRole('button', { name: 'Close journal' }));
 
       expect(localStorage.getItem(journalKey)).toBeNull();
       expect(screen.getByText('Activity in progress')).toBeVisible();
       expect(onComplete).not.toHaveBeenCalled();
 
       if (action === 'cancel') {
+        confirm.mockReturnValueOnce(false);
+        await user.click(screen.getByRole('button', { name: 'Cancel activity' }));
+        expect(confirm).toHaveBeenLastCalledWith('Cancel this activity and discard your draft?');
+        expect(screen.getByText('Activity in progress')).toBeVisible();
         await user.click(screen.getByRole('button', { name: 'Cancel activity' }));
         await user.click(screen.getByRole('button', { name: 'Start activity' }));
         await user.click(screen.getByRole('button', { name: 'Journal in the app' }));
