@@ -2164,6 +2164,13 @@ function ActivityLibrary({ notify }: { notify: (m: string) => void }) {
                     <p>
                       {activity.dimension} · {activity.type}
                       {activity.type === 'Timed' ? ` · ${activity.duration} minutes` : ''}
+                      {activity.journalingEnabled && (
+                        <>
+                          {' · '}
+                          <span aria-hidden="true">✓ </span>
+                          Journaling
+                        </>
+                      )}
                     </p>
                   </div>
                   <strong>{activity.points} pts</strong>
