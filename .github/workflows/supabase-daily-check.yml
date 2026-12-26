@@ -1,0 +1,25 @@
+name: Supabase daily check
+
+on:
+  schedule:
+    - cron: '23 9 * * *'
+      timezone: America/New_York
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  read-production-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_KEEPALIVE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Read the public competition list
+        run: |
+          : "${SUPABASE_PUBLISHABLE_KEY:?Missing Supabase publishable key}"
+          curl --fail --silent --show-error --output /dev/null \
+            --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 60 \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            'https://luzsockiocfscsvygdnq.supabase.co/rest/v1/rpc/list_public_individual_competitions?limit=1'
+          echo 'Production Supabase read succeeded.'
