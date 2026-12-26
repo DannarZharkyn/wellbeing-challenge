@@ -1,0 +1,14 @@
+{
+  "schedules": {
+    "supabase-daily-check": {
+      "schedule": "23 9 * * *",
+      "timezone": "America/New_York",
+      "function": "api/supabase-daily-check"
+    }
+  },
+  "functions": {
+    "api/supabase-daily-check.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  }
+}
