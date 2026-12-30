@@ -19,6 +19,7 @@ type AdminCompetition = {
   dates: string;
   description?: string;
   code?: string;
+  emailTemplate?: string;
   startAt?: string;
   endAt?: string;
 };
@@ -86,7 +87,7 @@ export default function AdminDashboard() {
     supabase
       .from('competitions')
       .select(
-        'id,name,competition_type,status,start_at,end_at,description,competition_code,event_activities(count),participants(count)',
+        'id,name,competition_type,status,start_at,end_at,description,competition_code,email_template,event_activities(count),participants(count)',
       )
       .order('created_at')
       .then(({ data }) => {
@@ -101,6 +102,7 @@ export default function AdminDashboard() {
             dates: formatCompetitionDates(row.start_at, row.end_at),
             description: row.description,
             code: row.competition_code,
+            emailTemplate: row.email_template,
             startAt: row.start_at,
             endAt: row.end_at,
           }));
@@ -472,6 +474,21 @@ ${invitationInstructions}`;
 const legacyInvitationInstructions =
   'Open the competition link or scan the QR code, review the participant rules and disclaimer, and then join as an individual or through your assigned team invitation. Complete activities, earn points, and follow your progress throughout the competition.';
 
+function competitionInvitation(competition: AdminCompetition) {
+  if (!competition.code) return '';
+  const content = (competition.emailTemplate?.trim() || defaultInvitation).replace(
+    legacyInvitationInstructions,
+    invitationInstructions,
+  );
+  const codePhrase = 'the competition code provided by your organizer';
+  const message = content.includes(codePhrase)
+    ? content.replaceAll(codePhrase, `the competition code ${competition.code}`)
+    : `${content}\n\n${invitationInstructions.replace(codePhrase, `the competition code ${competition.code}`)}`;
+  return competition.type === 'Group'
+    ? `${message}\n\nIf the challenge already appears in your account, you’re all set.`
+    : message;
+}
+
 type TemplateKey = 'participant_rules' | 'participant_disclaimer' | 'invitation_message';
 type PlatformTemplates = Record<TemplateKey, string>;
 const fallbackTemplates: PlatformTemplates = {
@@ -824,6 +841,17 @@ function CompetitionOverview({
   const [unassignedCount, setUnassignedCount] = useState<number | null>(null);
   const [completedActivities, setCompletedActivities] = useState<number | null>(null);
   const [completionCountFailed, setCompletionCountFailed] = useState(false);
+  const [invitationStatus, setInvitationStatus] = useState('');
+  const invitation = competitionInvitation(competition);
+
+  async function copyInvitation() {
+    try {
+      await navigator.clipboard.writeText(invitation);
+      setInvitationStatus('Invitation copied.');
+    } catch {
+      setInvitationStatus('Select the invitation message and copy it manually.');
+    }
+  }
 
   useEffect(() => {
     const client = getSupabaseBrowserClient();
@@ -926,12 +954,24 @@ function CompetitionOverview({
         <details>
           <summary>
             <Icon name="link" />
-            Participant Invitation Link <span>⌄</span>
+            Participant Invitation Message <span>⌄</span>
           </summary>
-          <p>
-            <a href="https://www.buwellbeingchallenge.com/">www.buwellbeingchallenge.com</a>
-            {' · '}Share the competition code with participants so they can join.
-          </p>
+          {invitation ? (
+            <div className="competition-invitation">
+              <textarea
+                aria-label="Participant invitation message"
+                readOnly
+                rows={6}
+                value={invitation}
+              />
+              <button type="button" className="secondary-button" onClick={copyInvitation}>
+                Copy invitation
+              </button>
+              <span role="status">{invitationStatus}</span>
+            </div>
+          ) : (
+            <p>The invitation becomes available when the competition has a code.</p>
+          )}
         </details>
       </div>
     </>
@@ -2940,6 +2980,7 @@ function CreateCompetition({
       dates: formatCompetitionDates(startIso, endIso),
       description: description.trim(),
       code: data.competition_code,
+      emailTemplate,
       startAt: startIso,
       endAt: endIso,
     });
@@ -3094,6 +3135,7 @@ function CreateCompetition({
               </label>
               <label>
                 Invitation message
+                <small>The competition code is filled in automatically after creation.</small>
                 <textarea
                   className="long-field"
                   value={emailTemplate}
