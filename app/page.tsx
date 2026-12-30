@@ -31,7 +31,7 @@ import {
 } from './components/activity-modal';
 import { FieldError, FormAlert } from './components/form-message';
 import { useModalBehavior } from './components/use-modal-behavior';
-import { ParticipantAgreement, participantTermsVersion } from './components/participant-agreement';
+import { ParticipantAgreement } from './components/participant-agreement';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/select';
 import { StudentSkeleton } from './components/skeleton';
 
@@ -178,9 +178,6 @@ export default function StudentPlatform() {
   const competitionLoadId = useRef(0);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [signInDraft, setSignInDraft] = useState<StudentSignIn | null>(null);
-  const [reviewingTerms, setReviewingTerms] = useState(false);
-  const [termsReady, setTermsReady] = useState(false);
-  const [termsAccepted, setTermsAccepted] = useState(false);
   const [available, setAvailable] = useState<Competition[]>([]);
   const [joined, setJoined] = useState<Competition[]>([]);
   const [activityCache, setActivityCache] = useState<ActivityCache>({});
@@ -191,6 +188,11 @@ export default function StudentPlatform() {
   const [routeCompetitionId, setRouteCompetitionId] = useState<string | null>(null);
   const [joinPreview, setJoinPreview] = useState<Competition | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
+  const [joinAgreement, setJoinAgreement] = useState<{
+    id: string;
+    name: string;
+    code?: string;
+  } | null>(null);
   const [message, setMessage] = useState('');
   // Each tab (and each open challenge) keeps its own scroll position, like a native tab bar.
   const scrollPositions = useRef<Record<string, number>>({});
@@ -238,32 +240,24 @@ export default function StudentPlatform() {
       window.removeEventListener('popstate', syncRoute);
     };
   }, [syncRoute]);
-  useEffect(() => {
-    if (!ready) return;
-    if (!profile || !client) return;
-    let active = true;
-    void client
-      .rpc('has_current_participant_terms_acceptance', { p_profile_id: profile.id })
-      .then(({ data, error }) => {
-        if (!active) return;
-        setTermsAccepted(!error && Boolean(data));
-        setTermsReady(true);
-        if (error) setMessage(error.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [client, profile, ready]);
   const loadCompetitions = useCallback(
-    async (profileId?: string) => {
+    async (profile?: StudentProfile) => {
+      const profileId = profile?.id;
       const loadId = ++competitionLoadId.current;
       setCompetitionsLoading(true);
       try {
         if (!client) throw new Error('Challenge data is unavailable.');
-        const [publicResult, joinedResult] = await Promise.all([
+        const [publicResult, joinedResult, invitations] = await Promise.all([
           client.rpc('list_public_individual_competitions'),
           profileId
             ? client.rpc('list_student_enrollments', { p_profile_id: profileId })
+            : Promise.resolve({ data: [], error: null }),
+          profile
+            ? client.rpc('list_student_spreadsheet_invitations', {
+                p_first_name: profile.firstName,
+                p_last_name: profile.lastName,
+                p_email: profile.email,
+              })
             : Promise.resolve({ data: [], error: null }),
         ]);
         if (publicResult.error || joinedResult.error)
@@ -271,9 +265,19 @@ export default function StudentPlatform() {
         const enrollments: Competition[] = (joinedResult.data ?? []).map(
           (row: Record<string, unknown>) => mapCompetition(row),
         );
+        if (invitations.error) throw invitations.error;
+        const invited: Competition[] = (invitations.data ?? []).map(mapCompetition);
+        for (const invitation of invited) {
+          if (!enrollments.some((entry) => entry.id === invitation.id))
+            enrollments.push(invitation);
+        }
         const prepared = await Promise.all(
           enrollments.map(async (competition) => {
-            if (competition.type === 'Group' && !competition.teamName)
+            if (
+              !profileId ||
+              !competition.participantId ||
+              (competition.type === 'Group' && !competition.teamName)
+            )
               return {
                 id: competition.id,
                 activities: [] as StudentActivity[],
@@ -322,10 +326,10 @@ export default function StudentPlatform() {
     [client],
   );
   useEffect(() => {
-    if (!ready || !termsReady || !profile || !termsAccepted) return;
-    const timer = window.setTimeout(() => void loadCompetitions(profile.id), 0);
+    if (!ready || !profile) return;
+    const timer = window.setTimeout(() => void loadCompetitions(profile), 0);
     return () => window.clearTimeout(timer);
-  }, [ready, profile, termsAccepted, termsReady, loadCompetitions]);
+  }, [ready, profile, loadCompetitions]);
   // Route changes intentionally synchronize the selected competition after enrollment data is available.
   useEffect(() => {
     if (!competitionsReady) return;
@@ -350,7 +354,7 @@ export default function StudentPlatform() {
     if (!client) return;
     setMessage('');
     setSignInDraft(input);
-    const { data, error } = await client.rpc('find_accepted_student_profile', {
+    const { data, error } = await client.rpc('find_student_profile_for_sign_in', {
       p_first_name: input.firstName,
       p_last_name: input.lastName,
       p_email: input.email,
@@ -360,12 +364,23 @@ export default function StudentPlatform() {
       return;
     }
     if (!data) {
-      setReviewingTerms(true);
+      resetSignInRoute();
+      setCompetitionsReady(false);
+      setProfile({ ...input, id: '' });
       return;
     }
     await finishSignIn(input, String(data));
   }
-  async function finishSignIn(input: StudentSignIn, profileId: string) {
+  function resetSignInRoute() {
+    localStorage.removeItem(studentCompetitionKey);
+    window.history.replaceState({}, '', tabPaths.Home);
+    setTab('Home');
+    setRouteCompetitionId(null);
+    setSelected(null);
+    scrollPositions.current = {};
+    window.scrollTo(0, 0);
+  }
+  async function finishSignIn(input: StudentSignIn, profileId: string, preserveRoute = false) {
     if (!client) return;
     const { data: storedRows } = await client.rpc('get_student_profile', {
       p_profile_id: profileId,
@@ -386,64 +401,39 @@ export default function StudentPlatform() {
           lastName: capital(input.lastName),
         };
     localStorage.setItem(studentProfileKey, JSON.stringify(next));
-    localStorage.removeItem(studentCompetitionKey);
-    window.history.replaceState({}, '', tabPaths.Home);
-    setTab('Home');
-    setRouteCompetitionId(null);
-    setSelected(null);
-    scrollPositions.current = {};
-    window.scrollTo(0, 0);
+    if (!preserveRoute) resetSignInRoute();
     setCompetitionsReady(false);
-    setTermsReady(false);
-    setTermsAccepted(false);
     setMessage('');
-    setReviewingTerms(false);
     setSignInDraft(null);
     setProfile(next);
   }
-  async function registerWithAgreement() {
-    if (!client || !signInDraft) return;
-    setMessage('');
-    const { data, error } = await client.rpc('register_student_with_agreement', {
-      p_first_name: signInDraft.firstName,
-      p_last_name: signInDraft.lastName,
-      p_email: signInDraft.email,
-      p_college: signInDraft.college,
-      p_terms_version: participantTermsVersion,
-      p_user_agent: navigator.userAgent,
-    });
-    if (error || !data) {
-      setMessage(error?.message ?? 'Could not save your agreement. Please try again.');
-      return;
-    }
-    await finishSignIn(signInDraft, String(data));
-  }
-  async function acceptParticipantTerms() {
-    if (!client || !profile) return;
-    setMessage('');
-    const { error } = await client.rpc('accept_current_participant_terms', {
-      p_profile_id: profile.id,
-      p_user_agent: navigator.userAgent,
-    });
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-    setTermsAccepted(true);
-    setCompetitionsReady(false);
-  }
-  async function joinIndividual(id: string) {
-    if (!client || !profile) return;
-    const { error } = await client.rpc('join_individual_competition', {
-      p_profile_id: profile.id,
+  async function acceptCompetition(
+    id: string,
+    disclaimer: string,
+    mode: 'enrolled' | 'individual' | 'code',
+    code?: string,
+  ) {
+    if (!client || !profile) throw new Error('Sign in to continue.');
+    const { data, error } = await client.rpc('accept_competition_disclaimer', {
       p_competition_id: id,
+      p_disclaimer: disclaimer,
+      p_profile_id: profile.id || null,
+      p_mode: mode,
+      p_code: code,
+      p_first_name: profile.firstName,
+      p_last_name: profile.lastName,
+      p_email: profile.email,
+      p_college: profile.college,
     });
-    if (error) {
-      setMessage(error.message);
-      return;
+    if (error || !data)
+      throw new Error(error?.message ?? 'Could not save your acceptance. Try again.');
+    if (!profile.id) await finishSignIn(profile, String(data), true);
+    else await loadCompetitions(profile);
+    if (mode !== 'enrolled') {
+      setJoinAgreement(null);
+      navigate('My Challenges', false);
+      setMessage('Challenge joined');
     }
-    await loadCompetitions(profile.id);
-    setMessage('Challenge joined');
   }
   async function leaveCompetition(id: string) {
     if (!client || !profile) return;
@@ -457,7 +447,7 @@ export default function StudentPlatform() {
     }
     localStorage.removeItem(studentCompetitionKey);
     setSelected(null);
-    await loadCompetitions(profile.id);
+    await loadCompetitions(profile);
     setMessage('You left the challenge');
   }
   function applyCompletion(
@@ -548,8 +538,8 @@ export default function StudentPlatform() {
     localStorage.removeItem(studentCompetitionKey);
     setMessage('');
     setProfile(null);
-    setTermsAccepted(false);
-    setTermsReady(true);
+    setSignInDraft(null);
+    setJoinAgreement(null);
     setJoined([]);
     setAvailable([]);
     setActivityCache({});
@@ -560,20 +550,7 @@ export default function StudentPlatform() {
     scrollPositions.current = {};
     window.history.replaceState({}, '', tabPaths.Home);
   }
-  if (profile && (!termsReady || (termsAccepted && !competitionsReady))) return <StudentSkeleton />;
-  if (!profile && reviewingTerms && signInDraft)
-    return (
-      <ParticipantAgreement
-        participantName={signInDraft.firstName}
-        email={signInDraft.email}
-        error={message}
-        onAccept={registerWithAgreement}
-        onBack={() => {
-          setReviewingTerms(false);
-          setMessage('');
-        }}
-      />
-    );
+  if (profile && !competitionsReady) return <StudentSkeleton />;
   if (!profile)
     return (
       <>
@@ -590,16 +567,22 @@ export default function StudentPlatform() {
         />
       </>
     );
-  if (!termsAccepted)
+  if (joinAgreement) {
+    const { id, name, code } = joinAgreement;
     return (
-      <ParticipantAgreement
-        participantName={profile.firstName}
-        email={profile.email}
-        error={message}
-        onAccept={acceptParticipantTerms}
-        onBack={logOut}
-      />
+      <main className="student-app">
+        <ParticipantAgreement
+          competitionId={id}
+          competitionName={name}
+          profileId={profile.id}
+          onAccept={(disclaimer) =>
+            acceptCompetition(id, disclaimer, code ? 'code' : 'individual', code)
+          }
+          onBack={() => setJoinAgreement(null)}
+        />
+      </main>
     );
+  }
   const initials = `${profile.firstName[0]}${profile.lastName[0]}`.toUpperCase();
   return (
     <main
@@ -636,7 +619,7 @@ export default function StudentPlatform() {
               available={available}
               loadFailed={competitionsFailed}
               loading={competitionsLoading}
-              onRetry={() => void loadCompetitions(profile.id)}
+              onRetry={() => void loadCompetitions(profile)}
               onOpen={openCompetition}
               onJoin={setJoinPreview}
               onCode={() => setCodeOpen(true)}
@@ -648,24 +631,33 @@ export default function StudentPlatform() {
             </div>
           )}
           {selected && (
-            <CompetitionDetail
-              competition={selected}
-              profile={profile}
-              initialItems={activityCache[selected.id] ?? []}
-              initialMembers={teamCache[selected.id] ?? []}
+            <ParticipantAgreement
+              key={`${selected.id}:${profile.id}`}
+              competitionId={selected.id}
+              competitionName={selected.name}
+              profileId={profile.id}
+              onAccept={(disclaimer) => acceptCompetition(selected.id, disclaimer, 'enrolled')}
               onBack={closeCompetition}
-              onLeave={async () => {
-                await leaveCompetition(selected.id);
-                navigate('My Challenges');
-              }}
-              onTeamChanged={async () => {
-                setCompetitionsReady(false);
-                await loadCompetitions(profile.id);
-              }}
-              onProgressChanged={(activityId, progress, completedAt) =>
-                applyCompletion(selected.id, activityId, progress, completedAt)
-              }
-            />
+            >
+              <CompetitionDetail
+                competition={selected}
+                profile={profile}
+                initialItems={activityCache[selected.id] ?? []}
+                initialMembers={teamCache[selected.id] ?? []}
+                onBack={closeCompetition}
+                onLeave={async () => {
+                  await leaveCompetition(selected.id);
+                  navigate('My Challenges');
+                }}
+                onTeamChanged={async () => {
+                  setCompetitionsReady(false);
+                  await loadCompetitions(profile);
+                }}
+                onProgressChanged={(activityId, progress, completedAt) =>
+                  applyCompletion(selected.id, activityId, progress, completedAt)
+                }
+              />
+            </ParticipantAgreement>
           )}
         </section>
       </div>
@@ -676,22 +668,19 @@ export default function StudentPlatform() {
         <JoinPreviewModal
           competition={joinPreview}
           onClose={() => setJoinPreview(null)}
-          onConfirm={async () => {
-            await joinIndividual(joinPreview.id);
+          onConfirm={() => {
+            setJoinAgreement({ id: joinPreview.id, name: joinPreview.name });
             setJoinPreview(null);
-            navigate('My Challenges');
           }}
         />
       )}
       {codeOpen && (
         <CodeModal
-          profile={profile}
           joined={joined}
           onClose={() => setCodeOpen(false)}
-          onJoined={async () => {
+          onConfirm={(invitation) => {
             setCodeOpen(false);
-            await loadCompetitions(profile.id);
-            navigate('My Challenges');
+            setJoinAgreement(invitation);
           }}
         />
       )}
@@ -1345,15 +1334,13 @@ function CodeTicket() {
 }
 
 function CodeModal({
-  profile,
   joined,
   onClose,
-  onJoined,
+  onConfirm,
 }: {
-  profile: StudentProfile;
   joined: Competition[];
   onClose: () => void;
-  onJoined: () => void;
+  onConfirm: (invitation: { id: string; name: string; code: string }) => void;
 }) {
   const client = getSupabaseBrowserClient();
   const [code, setCode] = useState('');
@@ -1386,17 +1373,6 @@ function CodeModal({
     setPreview(previewRows?.[0] ? mapJoinPreview(previewRows[0] as Record<string, unknown>) : null);
     setError('');
     setMatch(found);
-  }
-  async function join() {
-    const { error: joinError } = await client!.rpc('join_competition_by_code', {
-      p_profile_id: profile.id,
-      p_code: code,
-    });
-    if (joinError) {
-      setError(joinError.message);
-      return;
-    }
-    onJoined();
   }
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
@@ -1445,7 +1421,12 @@ function CodeModal({
                   : 'You will join as an unassigned participant until the organizer assigns a team.'}
             </p>
             {preview && <PreviewDetails preview={preview} />}
-            <button className="primary-button" onClick={join}>
+            <button
+              className="primary-button"
+              onClick={() =>
+                onConfirm({ id: match.competition_id, name: match.competition_name, code })
+              }
+            >
               Join competition
             </button>
             <button

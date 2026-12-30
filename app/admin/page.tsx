@@ -489,11 +489,10 @@ function competitionInvitation(competition: AdminCompetition) {
     : message;
 }
 
-type TemplateKey = 'participant_rules' | 'participant_disclaimer';
+type TemplateKey = 'participant_disclaimer';
 type PlatformTemplates = Record<TemplateKey, string>;
 const fallbackTemplates: PlatformTemplates = {
-  participant_rules: defaultRules,
-  participant_disclaimer: defaultDisclaimer,
+  participant_disclaimer: `${defaultDisclaimer}\n\n${defaultRules}`,
 };
 
 async function loadPlatformTemplates(): Promise<PlatformTemplates> {
@@ -548,17 +547,6 @@ function Templates() {
         <div className="competition-loading">Loading templates…</div>
       ) : (
         <div className="default-template-list">
-          <EditableTemplate
-            templateKey="participant_rules"
-            title="Participant Rules"
-            description="Default participant rules copied into every newly created competition."
-            value={templates.participant_rules}
-            onSaved={(content) =>
-              setTemplates((current) =>
-                current ? { ...current, participant_rules: content } : current,
-              )
-            }
-          />
           <EditableTemplate
             templateKey="participant_disclaimer"
             title="Participant Disclaimer"
@@ -2773,7 +2761,6 @@ function CreateCompetition({
   const [description, setDescription] = useState('');
   const [startSchedule, setStartSchedule] = useState<ScheduleValue>(() => defaultSchedule(0, 9));
   const [endSchedule, setEndSchedule] = useState<ScheduleValue>(() => defaultSchedule(0, 17));
-  const [rules, setRules] = useState('');
   const [disclaimer, setDisclaimer] = useState('');
   const [activitySelection, setActivitySelection] = useState<ActivitySelection>({
     mode: 'library',
@@ -2787,7 +2774,6 @@ function CreateCompetition({
   useEffect(() => {
     loadPlatformTemplates()
       .then((templates) => {
-        setRules(templates.participant_rules);
         setDisclaimer(templates.participant_disclaimer);
         setTemplatesLoading(false);
       })
@@ -2898,6 +2884,10 @@ function CreateCompetition({
   async function create() {
     const client = getSupabaseBrowserClient();
     if (!client) return;
+    if (!disclaimer.trim()) {
+      setError('Enter a participant disclaimer before creating the competition.');
+      return;
+    }
     setSaving(true);
     setError('');
     const startIso = new Date(startAt).toISOString();
@@ -2912,7 +2902,7 @@ function CreateCompetition({
         status: effectiveStatus.toLowerCase(),
         start_at: startIso,
         end_at: endIso,
-        rules,
+        rules: disclaimer,
         disclaimer,
         environment: 'production',
       })
@@ -3099,18 +3089,11 @@ function CreateCompetition({
                 />
               </div>
               <label>
-                Participant rules
-                <textarea
-                  className="long-field"
-                  value={rules}
-                  onChange={(event) => setRules(event.target.value)}
-                />
-              </label>
-              <label>
                 Participant disclaimer
                 <textarea
                   className="long-field"
                   value={disclaimer}
+                  required
                   onChange={(event) => setDisclaimer(event.target.value)}
                 />
               </label>

@@ -10,6 +10,8 @@ type JourneyState = {
   joined: boolean;
   completed: boolean;
   termsAccepted: boolean;
+  spreadsheetInvited?: boolean;
+  codeInvited?: boolean;
   failChallengeLookup?: boolean;
   journalingEnabled?: boolean;
   completionType?: string;
@@ -30,6 +32,8 @@ const competition = {
   completed_count: 0,
   points: 0,
 };
+
+const disclaimer = 'Participation is voluntary.\n\nComplete activities honestly.';
 
 const activity = {
   id: activityId,
@@ -72,13 +76,45 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
         }
         await fulfillJson(route, state.joined ? [] : [competition]);
         return;
-      case 'find_accepted_student_profile':
+      case 'find_student_profile_for_sign_in':
         await fulfillJson(route, state.termsAccepted ? profileId : null);
         return;
-      case 'register_student_with_agreement':
+      case 'get_competition_disclaimer':
+        await fulfillJson(route, [{ disclaimer, accepted: state.termsAccepted }]);
+        return;
+      case 'list_student_spreadsheet_invitations':
+        await fulfillJson(
+          route,
+          state.spreadsheetInvited && !state.termsAccepted ? [competition] : [],
+        );
+        return;
+      case 'find_competition_by_code':
+        await fulfillJson(
+          route,
+          state.codeInvited
+            ? [
+                {
+                  competition_id: competitionId,
+                  competition_name: competition.name,
+                  competition_type: 'group',
+                  team_name: null,
+                },
+              ]
+            : [],
+        );
+        return;
+      case 'accept_competition_disclaimer': {
+        const acceptance = route.request().postDataJSON();
+        expect(acceptance.p_competition_id).toBe(competitionId);
+        expect(acceptance.p_disclaimer).toBe(disclaimer);
+        expect(acceptance.p_mode).toBe(
+          state.spreadsheetInvited ? 'enrolled' : state.codeInvited ? 'code' : 'individual',
+        );
         state.termsAccepted = true;
+        state.joined = true;
         await fulfillJson(route, profileId);
         return;
+      }
       case 'get_student_profile':
         await fulfillJson(route, [
           {
@@ -89,13 +125,6 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
           },
         ]);
         return;
-      case 'has_current_participant_terms_acceptance':
-        await fulfillJson(route, state.termsAccepted);
-        return;
-      case 'accept_current_participant_terms':
-        state.termsAccepted = true;
-        await fulfillJson(route, '2026-11-23T15:00:00.000Z');
-        return;
       case 'list_student_enrollments':
         await fulfillJson(
           route,
@@ -103,6 +132,7 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
             ? [
                 {
                   ...competition,
+                  participant_id: profileId,
                   completed_count: state.completed ? 1 : 0,
                   points: state.completed ? 50 : 0,
                 },
@@ -129,10 +159,6 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
             participant_count: 4,
           },
         ]);
-        return;
-      case 'join_individual_competition':
-        state.joined = true;
-        await fulfillJson(route, null);
         return;
       case 'list_enrolled_activities':
         if (new URL(route.request().url()).searchParams.has('id')) {
@@ -229,25 +255,14 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(page.getByRole('heading', { name: 'Start your wellbeing journey' })).toBeVisible();
   await page.getByLabel('First name').fill('Avery');
   await page.getByLabel('Last name').fill('Tester');
-  await page.getByLabel('Email address').fill('avery.typo@bu.edu');
+  await page.getByLabel('Email address').fill('avery.tester@bu.edu');
   await page.getByLabel('College').click();
   await page.getByRole('option', { name: 'College of Arts & Sciences' }).click();
   await expect(page.getByLabel('College')).toHaveText('College of Arts & Sciences');
   await page.getByRole('button', { name: /Get Started/i }).click();
 
-  await expect(page.getByRole('heading', { name: 'Before you continue' })).toBeVisible();
-  await expect(page.getByText('avery.typo@bu.edu')).toBeVisible();
   expect(state.termsAccepted).toBe(false);
-  await page.getByRole('button', { name: 'Back to sign-in' }).click();
-  await expect(page.getByLabel('First name')).toHaveValue('Avery');
-  await expect(page.getByLabel('College')).toHaveText('College of Arts & Sciences');
-  await page.getByLabel('Email address').fill('avery.tester@bu.edu');
-  await page.getByRole('button', { name: /Get Started/i }).click();
-  await expect(page.getByText('avery.tester@bu.edu')).toBeVisible();
-  const continueButton = page.getByRole('button', { name: 'Agree and continue' });
-  await expect(continueButton).toBeDisabled();
-  await page.getByRole('checkbox').check();
-  await continueButton.click();
+  await expect(page.getByRole('heading', { name: 'Participant Disclaimer' })).toHaveCount(0);
 
   await expect(page.getByRole('heading', { name: 'How you feel matters.' })).toBeVisible();
   await expect(page).toHaveURL('/');
@@ -303,6 +318,15 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await expect(joinPreview.getByRole('button', { name: 'Show less' })).toBeVisible();
   await joinPreview.getByRole('button', { name: 'Show less' }).click();
   await page.getByRole('button', { name: 'Join challenge' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Participant Disclaimer' })).toBeVisible();
+  await expect(page.getByText('Complete activities honestly.', { exact: false })).toBeVisible();
+  expect(state.termsAccepted).toBe(false);
+  expect(await page.evaluate((key) => localStorage.getItem(key), studentProfileKey)).toBeNull();
+  const continueButton = page.getByRole('button', { name: 'Agree and continue' });
+  await expect(continueButton).toBeDisabled();
+  await page.getByRole('checkbox').check();
+  await continueButton.click();
 
   await expect(page).toHaveURL('/challenges');
   await expect(page.getByRole('heading', { name: 'In progress' })).toBeVisible();
@@ -405,6 +429,57 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.getByRole('button', { name: /^To do/ }).click();
   await expect(page.getByRole('heading', { name: 'Take a ten-minute mindful walk' })).toBeVisible();
 });
+
+for (const enrollment of ['spreadsheet', 'code']) {
+  test(`shows the competition disclaimer for ${enrollment} enrollment`, async ({ page }) => {
+    const state: JourneyState = {
+      joined: false,
+      completed: false,
+      termsAccepted: false,
+      spreadsheetInvited: enrollment === 'spreadsheet',
+      codeInvited: enrollment === 'code',
+    };
+    await page.clock.setFixedTime(new Date('2026-11-18T17:00:00.000Z'));
+    await mockStudentBackend(page, state);
+    await page.goto('/');
+    await page.getByLabel('First name').fill('Avery');
+    await page.getByLabel('Last name').fill('Tester');
+    await page.getByLabel('Email address').fill('avery.tester@bu.edu');
+    await page.getByLabel('College').click();
+    await page.getByRole('option', { name: 'College of Arts & Sciences' }).click();
+    await page.getByRole('button', { name: /Get Started/i }).click();
+    await page.getByRole('button', { name: /Discover challenges/ }).click();
+
+    if (enrollment === 'spreadsheet') {
+      await page.getByRole('button', { name: /Individual Playwright Wellbeing Challenge/ }).click();
+    } else {
+      await page.getByRole('button', { name: 'Enter Code', exact: true }).click();
+      const codeDialog = page.getByRole('dialog', { name: 'Enter code' });
+      await codeDialog.getByRole('textbox').fill('ABC123');
+      await codeDialog.getByRole('button', { name: 'Continue', exact: true }).click();
+      await codeDialog.getByRole('button', { name: 'Join competition' }).click();
+    }
+
+    await expect(page.getByRole('heading', { name: 'Participant Disclaimer' })).toBeVisible();
+    await expect(page.getByText('Complete activities honestly.', { exact: false })).toBeVisible();
+    expect(state.termsAccepted).toBe(false);
+    expect(await page.evaluate((key) => localStorage.getItem(key), studentProfileKey)).toBeNull();
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Agree and continue' }).click();
+    await expect(page.getByRole('heading', { name: 'Participant Disclaimer' })).toHaveCount(0);
+    await expect.poll(() => state.termsAccepted).toBe(true);
+    if (enrollment === 'spreadsheet') {
+      await expect(
+        page.getByRole('heading', { name: competition.name, exact: true }),
+      ).toBeVisible();
+      await page.reload();
+      await expect(
+        page.getByRole('heading', { name: competition.name, exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Participant Disclaimer' })).toHaveCount(0);
+    }
+  });
+}
 
 for (const completionType of ['daily_check_in', 'timed']) {
   test(`waits for the current journaling setting for ${completionType}`, async ({ page }) => {

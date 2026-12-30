@@ -65,8 +65,9 @@ test('the student form explains what is missing and only accepts BU emails', asy
   await page.getByLabel('Email address').fill('avery@bumc.bu.edu');
   await expect(emailError).toBeHidden();
   await getStarted.click();
-  await expect(page.getByRole('heading', { name: 'Before you continue' })).toBeVisible();
-  expect(calls).toEqual(['/rest/v1/rpc/find_accepted_student_profile']);
+  await expect(page.getByRole('heading', { name: 'How you feel matters.' })).toBeVisible();
+  expect(calls[0]).toBe('/rest/v1/rpc/find_student_profile_for_sign_in');
+  expect(await page.getByRole('heading', { name: 'Participant Disclaimer' }).count()).toBe(0);
 });
 
 test('the admin form explains what is missing', async ({ page }) => {

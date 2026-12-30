@@ -2803,3 +2803,8 @@ html[data-saved-admin] .admin-session-check + * {
     display: none;
   }
 }
+
+.competition-disclaimer-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

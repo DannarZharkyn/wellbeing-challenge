@@ -1,89 +1,104 @@
 'use client';
 
-import { useState } from 'react';
-import { Logo } from '../ui';
-
-export const participantTermsVersion = '2026-11-23-v1';
+import { useEffect, useState, type ReactNode } from 'react';
+import { getSupabaseBrowserClient } from '../../lib/supabase/client';
 
 export function ParticipantAgreement({
-  participantName,
-  email,
-  error,
+  competitionId,
+  competitionName,
+  profileId,
+  children,
   onAccept,
   onBack,
 }: {
-  participantName: string;
-  email: string;
-  error?: string;
-  onAccept: () => Promise<void>;
-  onBack?: () => void;
+  competitionId: string;
+  competitionName: string;
+  profileId: string;
+  children?: ReactNode;
+  onAccept: (disclaimer: string) => Promise<void>;
+  onBack: () => void;
 }) {
+  const [disclaimer, setDisclaimer] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const client = getSupabaseBrowserClient();
+    let active = true;
+    void client
+      ?.rpc('get_competition_disclaimer', {
+        p_competition_id: competitionId,
+        p_profile_id: profileId || null,
+      })
+      .then(({ data, error }) => {
+        if (!active) return;
+        const result = data?.[0];
+        if (error || !result?.disclaimer) {
+          setError('The participant disclaimer could not be loaded. Go back and try again.');
+          return;
+        }
+        setDisclaimer(result.disclaimer);
+        setAccepted(result.accepted === true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [competitionId, profileId]);
 
   async function accept() {
-    if (!agreed || submitting) return;
+    if ((!agreed && !accepted) || !disclaimer || submitting) return;
     setSubmitting(true);
+    setError('');
     try {
-      await onAccept();
+      await onAccept(disclaimer);
+      setAccepted(true);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not save your acceptance.');
     } finally {
       setSubmitting(false);
     }
   }
 
+  if (accepted && children) return children;
   return (
-    <main className="student-app agreement-screen">
+    <div className="agreement-screen">
       <section className="agreement-card">
-        <Logo />
-        <span className="agreement-eyebrow">PARTICIPANT AGREEMENT</span>
-        <h1>Before you continue</h1>
-        <p className="agreement-intro">
-          Hi {participantName}. Please review and accept these terms for{' '}
-          <strong>{email.toLowerCase()}</strong>.
-        </p>
-
-        <div className="agreement-terms" tabIndex={0} aria-label="Participant terms and conditions">
-          <h2>Wellbeing Challenge Terms and Conditions</h2>
-          <p>
-            Participation is voluntary. Activities provide general wellbeing encouragement and are
-            not medical advice, diagnosis, or treatment.
-          </p>
-          <p>
-            Use reasonable judgment, follow activity instructions, and stop any activity that feels
-            unsafe or unsuitable for you. Seek appropriate professional help when needed.
-          </p>
-          <p>
-            Submit activity completions honestly and use only your own participant account. Your
-            registration details, participation, team membership, completions, and points are stored
-            so organizers can operate the challenge.
-          </p>
-          <p>
-            Organizers may correct inaccurate results or remove participation that violates these
-            terms. By continuing, you acknowledge these terms and the described use of your
-            challenge data.
-          </p>
-        </div>
-
-        <label className="agreement-check">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(event) => setAgreed(event.target.checked)}
-          />
-          <span>I have read and agree to the Terms and Conditions.</span>
-        </label>
-
-        {error && <p className="code-error">{error}</p>}
-        <button className="primary-button" disabled={!agreed || submitting} onClick={accept}>
-          {submitting ? 'Saving agreement…' : 'Agree and continue'}
-        </button>
-        <small>Agreement version {participantTermsVersion}</small>
-        {onBack && (
-          <button type="button" className="secondary-button" disabled={submitting} onClick={onBack}>
-            Back to sign-in
-          </button>
+        <h1>Participant Disclaimer</h1>
+        <p className="agreement-intro">{competitionName}</p>
+        {disclaimer && !accepted && (
+          <>
+            <div className="agreement-terms competition-disclaimer-text" tabIndex={0}>
+              {disclaimer}
+            </div>
+            <label className="agreement-check">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(event) => setAgreed(event.target.checked)}
+              />
+              <span>I have read and agree to this competition’s disclaimer.</span>
+            </label>
+          </>
         )}
+        {!disclaimer && !error && <p role="status">Loading the participant disclaimer…</p>}
+        {error && (
+          <p role="alert" className="code-error">
+            {error}
+          </p>
+        )}
+        <button
+          className="primary-button"
+          disabled={!disclaimer || (!agreed && !accepted) || submitting}
+          onClick={accept}
+        >
+          {submitting ? 'Saving…' : accepted ? 'Join competition' : 'Agree and continue'}
+        </button>
+        <button type="button" className="secondary-button" disabled={submitting} onClick={onBack}>
+          Back
+        </button>
       </section>
-    </main>
+    </div>
   );
 }
