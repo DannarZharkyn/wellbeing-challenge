@@ -489,28 +489,24 @@ function competitionInvitation(competition: AdminCompetition) {
     : message;
 }
 
-type TemplateKey = 'participant_rules' | 'participant_disclaimer' | 'invitation_message';
+type TemplateKey = 'participant_rules' | 'participant_disclaimer';
 type PlatformTemplates = Record<TemplateKey, string>;
 const fallbackTemplates: PlatformTemplates = {
   participant_rules: defaultRules,
   participant_disclaimer: defaultDisclaimer,
-  invitation_message: defaultInvitation,
 };
 
 async function loadPlatformTemplates(): Promise<PlatformTemplates> {
   const client = getSupabaseBrowserClient();
   if (!client) return fallbackTemplates;
-  const { data, error } = await client.from('platform_templates').select('template_key,content');
+  const { data, error } = await client
+    .from('platform_templates')
+    .select('template_key,content')
+    .in('template_key', Object.keys(fallbackTemplates));
   if (error) throw error;
-  const templates = (data ?? []).reduce(
-    (result, row) => ({ ...result, [row.template_key]: row.content }),
-    { ...fallbackTemplates },
-  );
-  templates.invitation_message = templates.invitation_message.replace(
-    legacyInvitationInstructions,
-    invitationInstructions,
-  );
-  return templates;
+  return (data ?? []).reduce((result, row) => ({ ...result, [row.template_key]: row.content }), {
+    ...fallbackTemplates,
+  });
 }
 
 function Templates() {
@@ -571,17 +567,6 @@ function Templates() {
             onSaved={(content) =>
               setTemplates((current) =>
                 current ? { ...current, participant_disclaimer: content } : current,
-              )
-            }
-          />
-          <EditableTemplate
-            templateKey="invitation_message"
-            title="Invitation Message"
-            description="Default message copied into new competition invitations."
-            value={templates.invitation_message}
-            onSaved={(content) =>
-              setTemplates((current) =>
-                current ? { ...current, invitation_message: content } : current,
               )
             }
           />
@@ -2790,7 +2775,6 @@ function CreateCompetition({
   const [endSchedule, setEndSchedule] = useState<ScheduleValue>(() => defaultSchedule(0, 17));
   const [rules, setRules] = useState('');
   const [disclaimer, setDisclaimer] = useState('');
-  const [emailTemplate, setEmailTemplate] = useState('');
   const [activitySelection, setActivitySelection] = useState<ActivitySelection>({
     mode: 'library',
     activities: [],
@@ -2805,7 +2789,6 @@ function CreateCompetition({
       .then((templates) => {
         setRules(templates.participant_rules);
         setDisclaimer(templates.participant_disclaimer);
-        setEmailTemplate(templates.invitation_message);
         setTemplatesLoading(false);
       })
       .catch((loadError) => {
@@ -2931,7 +2914,6 @@ function CreateCompetition({
         end_at: endIso,
         rules,
         disclaimer,
-        email_template: emailTemplate,
         environment: 'production',
       })
       .select('id,name,competition_code')
@@ -2980,7 +2962,6 @@ function CreateCompetition({
       dates: formatCompetitionDates(startIso, endIso),
       description: description.trim(),
       code: data.competition_code,
-      emailTemplate,
       startAt: startIso,
       endAt: endIso,
     });
@@ -3131,15 +3112,6 @@ function CreateCompetition({
                   className="long-field"
                   value={disclaimer}
                   onChange={(event) => setDisclaimer(event.target.value)}
-                />
-              </label>
-              <label>
-                Invitation message
-                <small>The competition code is filled in automatically after creation.</small>
-                <textarea
-                  className="long-field"
-                  value={emailTemplate}
-                  onChange={(event) => setEmailTemplate(event.target.value)}
                 />
               </label>
             </div>
