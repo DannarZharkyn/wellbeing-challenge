@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { studentProfileKey } from '../lib/saved-session';
 
 const profileId = '11111111-1111-4111-8111-111111111111';
 const competitionId = '22222222-2222-4222-8222-222222222222';
@@ -11,6 +12,8 @@ type JourneyState = {
   termsAccepted: boolean;
   failChallengeLookup?: boolean;
   journalingEnabled?: boolean;
+  completionType?: string;
+  beforeJournalLookup?: () => Promise<void>;
 };
 
 const competition = {
@@ -132,9 +135,13 @@ async function mockStudentBackend(page: Page, state: JourneyState) {
         await fulfillJson(route, null);
         return;
       case 'list_enrolled_activities':
+        if (new URL(route.request().url()).searchParams.has('id')) {
+          await state.beforeJournalLookup?.();
+        }
         await fulfillJson(route, [
           {
             ...activity,
+            completion_type: state.completionType ?? activity.completion_type,
             journaling_enabled: state.journalingEnabled ?? false,
             completed: state.completed,
             completed_at: state.completed ? '2026-11-18T17:00:00.000Z' : null,
@@ -398,6 +405,69 @@ test('a new student registers, joins a challenge, and completes an activity', as
   await page.getByRole('button', { name: /^To do/ }).click();
   await expect(page.getByRole('heading', { name: 'Take a ten-minute mindful walk' })).toBeVisible();
 });
+
+for (const completionType of ['daily_check_in', 'timed']) {
+  test(`waits for the current journaling setting for ${completionType}`, async ({ page }) => {
+    const state: JourneyState = {
+      joined: true,
+      completed: false,
+      termsAccepted: true,
+      journalingEnabled: true,
+      completionType,
+    };
+    await page.clock.setFixedTime(new Date('2026-11-18T17:00:00.000Z'));
+    await page.addInitScript(
+      ({ key, id }) => {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            id,
+            firstName: 'Avery',
+            lastName: 'Tester',
+            email: 'avery.tester@bu.edu',
+            college: 'College of Arts & Sciences',
+          }),
+        );
+      },
+      { key: studentProfileKey, id: profileId },
+    );
+    await mockStudentBackend(page, state);
+    await page.goto(`/challenges/${competitionId}`);
+    await page.getByRole('button', { name: /Environmental/ }).click();
+
+    for (const enabled of [false, true]) {
+      state.journalingEnabled = enabled;
+      let releaseLookup!: () => void;
+      const responseGate = new Promise<void>((resolve) => {
+        releaseLookup = resolve;
+      });
+      state.beforeJournalLookup = () => responseGate;
+      const lookup = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname.endsWith('/list_enrolled_activities') && url.searchParams.has('id');
+      });
+      try {
+        await page.getByRole('button', { name: `View ${activity.title}`, exact: true }).click();
+        if (completionType === 'timed') {
+          await page.getByRole('button', { name: 'Start activity' }).click();
+          await expect(page.getByRole('button', { name: 'Finish activity' })).toBeVisible();
+        } else {
+          await expect(page.getByRole('button', { name: 'Complete activity' })).toBeVisible();
+        }
+        await expect(page.getByRole('button', { name: 'Journal in the app' })).toHaveCount(0);
+      } finally {
+        releaseLookup();
+      }
+      await lookup;
+      const journalButton = page.getByRole('button', { name: 'Journal in the app' });
+      if (enabled) await expect(journalButton).toBeVisible();
+      else await expect(journalButton).toHaveCount(0);
+      if (completionType === 'timed') page.once('dialog', (dialog) => dialog.accept());
+      await page.getByRole('button', { name: 'Close activity' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+}
 
 test('administrators sign in at /admin, with no link to the student side', async ({ page }) => {
   await page.goto('/admin');

@@ -1526,7 +1526,7 @@ function CompetitionDetail({
       if (!restoredActivity) return;
       // Route restoration happens after enrollment data loads; reopen the active timer afterward.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setActive(restoredActivity);
+      setActive({ ...restoredActivity, journalingEnabled: false });
     } catch {
       // Missing or invalid tab state means there is no resumable timer in this tab.
     }
@@ -1535,7 +1535,7 @@ function CompetitionDetail({
   useEffect(() => {
     if (!client || !activeActivityId) return;
     let cancelled = false;
-    // The cached list keeps navigation fast. Recheck the library setting when an activity opens.
+    // Show journaling only after the current library setting is confirmed.
     void client
       .rpc('list_enrolled_activities', {
         p_profile_id: profile.id,
@@ -1887,7 +1887,9 @@ function CompetitionDetail({
             <CategorizedActivityList
               items={items}
               journalScope={journalScope}
-              onOpen={setActive}
+              onOpen={(item) =>
+                setActive(item.completed ? item : { ...item, journalingEnabled: false })
+              }
               onUndo={undoCompletion}
               undoing={undoing}
             />
