@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AdminParticipationReport } from './participation-report';
 import { activities, dimensionMeta, type Dimension } from '../prototype-data';
 import { FieldError, FormAlert } from '../components/form-message';
 import { AdminSkeleton, CompetitionCardsSkeleton, Skeleton } from '../components/skeleton';
@@ -675,7 +676,7 @@ function AdminCompetitionDetail({
   notify: (m: string) => void;
   onUpdate: (competition: AdminCompetition) => void;
 }) {
-  type DetailTab = 'Overview' | 'Participants' | 'Teams' | 'Activities' | 'Leaderboard';
+  type DetailTab = 'Overview' | 'Participants' | 'Teams' | 'Activities' | 'Leaderboard' | 'Report';
   const detailKey = `wellbeing-admin-detail-${competition.id}`;
   const [tab, setTab] = useState<DetailTab>('Overview');
   const [editOpen, setEditOpen] = useState(false);
@@ -697,9 +698,19 @@ function AdminCompetitionDetail({
       competition.type === 'Group'
         ? ['Overview', 'Activities', 'Teams', 'Participants', 'Leaderboard']
         : ['Overview', 'Activities', 'Participants', 'Leaderboard'];
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (saved && allowed.includes(saved)) setTab(saved);
-  }, [detailKey, competition.type]);
+    if (competition.status === 'Ended') allowed.push('Report');
+    function restoreTab() {
+      setTab(saved && allowed.includes(saved) ? saved : 'Overview');
+    }
+    restoreTab();
+    window.addEventListener('popstate', restoreTabFromUrl);
+    function restoreTabFromUrl() {
+      const value = new URLSearchParams(window.location.search).get('tab');
+      const match = allowed.find((entry) => entry.toLowerCase() === value);
+      setTab(match ?? 'Overview');
+    }
+    return () => window.removeEventListener('popstate', restoreTabFromUrl);
+  }, [detailKey, competition.type, competition.status]);
   useEffect(() => {
     localStorage.setItem(detailKey, tab);
   }, [detailKey, tab]);
@@ -709,6 +720,15 @@ function AdminCompetitionDetail({
   function changeTab(next: DetailTab) {
     setTab(next);
     window.history.pushState({}, '', adminUrl('Main Panel', competition.id, next));
+  }
+  if (tab === 'Report' && competition.status === 'Ended') {
+    return (
+      <AdminParticipationReport
+        key={competition.id}
+        competitionId={competition.id}
+        onBack={() => changeTab('Overview')}
+      />
+    );
   }
   return (
     <>
@@ -750,6 +770,11 @@ function AdminCompetitionDetail({
           </button>
         ))}
       </div>
+      {tab === 'Overview' && competition.status === 'Ended' && (
+        <button className="primary-button admin-report-cta" onClick={() => changeTab('Report')}>
+          View participation report
+        </button>
+      )}
       {tab === 'Overview' && (
         <CompetitionOverview
           key={competition.id}

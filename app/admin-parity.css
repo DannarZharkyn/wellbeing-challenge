@@ -1588,3 +1588,98 @@ body {
   margin: 0;
   padding: 0;
 }
+
+.admin-report-cta.primary-button {
+  width: 100%;
+  margin-bottom: 20px;
+  min-height: 54px;
+  font-size: 16px;
+}
+
+.participation-report {
+  display: grid;
+  gap: 20px;
+}
+
+.report-section {
+  min-width: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: clamp(14px, 3vw, 24px);
+  background: #fff;
+}
+
+.report-section h2 {
+  margin: 0 0 14px;
+  font-size: 19px;
+}
+
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.report-metrics > div {
+  display: grid;
+  gap: 4px;
+  border-radius: 8px;
+  padding: 12px;
+  background: #f7f5ef;
+}
+
+.report-metrics > div:nth-child(3) {
+  background: #eaf2ed;
+}
+
+.report-metrics dd {
+  grid-row: 1;
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+}
+
+.report-metrics dt,
+.report-notes {
+  font-size: 13px;
+  color: #495654;
+}
+
+.report-participation-rate {
+  margin: 16px 0 8px;
+  font-weight: 700;
+  color: #274f40;
+}
+
+.report-notes p {
+  margin: 4px 0;
+}
+
+.report-table-wrap {
+  overflow-x: auto;
+}
+
+.report-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.report-table-wrap :is(th, td) {
+  padding: 10px;
+}
+
+.report-table-wrap thead {
+  background: #274f40;
+  color: #fff;
+}
+
+.report-table-wrap tbody tr:nth-child(odd) {
+  background: #f7f5ef;
+}
+
+.report-table-wrap :is(th, td):last-child {
+  text-align: right;
+}
