@@ -28,7 +28,7 @@ const report: ParticipationReport = {
   ],
 };
 
-test('an organizer opens an ended competition report and downloads its PDF', async ({ page }) => {
+test('an organizer opens the ended competition PDF in a new tab', async ({ page }) => {
   await page.addInitScript(() => {
     const user = { id: '11111111-1111-4111-8111-111111111111', email: 'organizer@bu.edu' };
     localStorage.setItem(
@@ -41,6 +41,10 @@ test('an organizer opens an ended competition report and downloads its PDF', asy
       }),
     );
   });
+  let releaseReport!: () => void;
+  const reportGate = new Promise<void>((resolve) => {
+    releaseReport = resolve;
+  });
   await page.route('http://127.0.0.1:54321/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const headers = {
@@ -52,6 +56,7 @@ test('an organizer opens an ended competition report and downloads its PDF', asy
       await route.fulfill({ status: 204, headers });
     } else if (path.endsWith('/get_admin_participation_report')) {
       expect(route.request().postDataJSON()).toEqual({ p_competition_id: competitionId });
+      await reportGate;
       await route.fulfill({ json: report, headers });
     } else if (path.endsWith('/competitions')) {
       await route.fulfill({
@@ -74,28 +79,25 @@ test('an organizer opens an ended competition report and downloads its PDF', asy
     }
   });
 
-  await page.goto(`/admin?competition=${competitionId}`);
-  await page.getByRole('button', { name: 'View participation report' }).click();
-  await expect(page).toHaveURL(/tab=report/);
-  await expect(page.getByRole('heading', { name: 'Participation report' })).toBeVisible();
-  await expect(
-    page.getByText('70% of registered students completed at least one activity.'),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('row', { name: /Mindful campus walk Timed 10 min Optional 72/ }),
-  ).toBeVisible();
-  await expect(page.getByRole('row', { name: /Charles River Crew 72 3,300/ })).toBeVisible();
+  await page.goto(`/admin?competition=${competitionId}&tab=overview`);
+  const reportButton = page.getByRole('button', { name: 'View participation report' });
+  const editButton = page.getByRole('button', { name: 'Edit competition', exact: true });
+  await expect(reportButton).toBeVisible();
+  const reportBox = (await reportButton.boundingBox())!;
+  const editBox = (await editButton.boundingBox())!;
+  expect(reportBox.y + reportBox.height).toBeLessThanOrEqual(editBox.y);
+  expect(reportBox.width).toBeLessThanOrEqual(160);
 
-  const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download PDF' }).click();
-  const download = await downloadEvent;
-  expect(download.suggestedFilename()).toBe('fall-wellbeing-challenge-participation-report.pdf');
-  const downloadedPath = await download.path();
-  expect(downloadedPath).not.toBeNull();
-  expect((await readFile(downloadedPath!)).subarray(0, 5).toString()).toBe('%PDF-');
-
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Final team leaderboard' })).toBeVisible();
-  await page.getByRole('button', { name: /Back to competition/ }).click();
-  await expect(page.getByRole('button', { name: 'View participation report' })).toBeVisible();
+  const opened = page.context().waitForEvent('page');
+  await reportButton.click();
+  const pdfTab = await opened;
+  // Headless Chromium hands inline PDF navigations to its download handler.
+  const download = pdfTab.waitForEvent('download');
+  releaseReport();
+  const pdf = await download;
+  expect(pdf.url()).toMatch(/^blob:/);
+  expect((await readFile((await pdf.path())!)).subarray(0, 5).toString()).toBe('%PDF-');
+  await expect(page).toHaveURL(/tab=overview$/);
+  await expect(page.getByRole('heading', { name: report.name, exact: true })).toBeVisible();
+  await pdfTab.close();
 });

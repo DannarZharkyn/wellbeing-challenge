@@ -17,7 +17,7 @@ const muted = '#495654';
 const margin = 44;
 const width = 524;
 
-export function downloadParticipationReport(report: ParticipationReport) {
+export function createParticipationReportPdf(report: ParticipationReport): Blob {
   const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
   doc.setProperties({ title: `${report.name} | Participation report` });
 
@@ -142,9 +142,5 @@ export function downloadParticipationReport(report: ParticipationReport) {
     doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(muted);
     doc.text(`${page} / ${pages}`, 568, 761, { align: 'right' });
   }
-  const slug = report.name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  doc.save(`${slug || 'wellbeing-challenge'}-participation-report.pdf`);
+  return doc.output('blob');
 }

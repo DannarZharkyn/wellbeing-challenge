@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AdminParticipationReport } from './participation-report';
+import { ParticipationReportButton } from './participation-report-button';
 import { activities, dimensionMeta, type Dimension } from '../prototype-data';
 import { FieldError, FormAlert } from '../components/form-message';
 import { AdminSkeleton, CompetitionCardsSkeleton, Skeleton } from '../components/skeleton';
@@ -676,7 +676,7 @@ function AdminCompetitionDetail({
   notify: (m: string) => void;
   onUpdate: (competition: AdminCompetition) => void;
 }) {
-  type DetailTab = 'Overview' | 'Participants' | 'Teams' | 'Activities' | 'Leaderboard' | 'Report';
+  type DetailTab = 'Overview' | 'Participants' | 'Teams' | 'Activities' | 'Leaderboard';
   const detailKey = `wellbeing-admin-detail-${competition.id}`;
   const [tab, setTab] = useState<DetailTab>('Overview');
   const [editOpen, setEditOpen] = useState(false);
@@ -698,7 +698,6 @@ function AdminCompetitionDetail({
       competition.type === 'Group'
         ? ['Overview', 'Activities', 'Teams', 'Participants', 'Leaderboard']
         : ['Overview', 'Activities', 'Participants', 'Leaderboard'];
-    if (competition.status === 'Ended') allowed.push('Report');
     function restoreTab() {
       setTab(saved && allowed.includes(saved) ? saved : 'Overview');
     }
@@ -710,7 +709,7 @@ function AdminCompetitionDetail({
       setTab(match ?? 'Overview');
     }
     return () => window.removeEventListener('popstate', restoreTabFromUrl);
-  }, [detailKey, competition.type, competition.status]);
+  }, [detailKey, competition.type]);
   useEffect(() => {
     localStorage.setItem(detailKey, tab);
   }, [detailKey, tab]);
@@ -720,15 +719,6 @@ function AdminCompetitionDetail({
   function changeTab(next: DetailTab) {
     setTab(next);
     window.history.pushState({}, '', adminUrl('Main Panel', competition.id, next));
-  }
-  if (tab === 'Report' && competition.status === 'Ended') {
-    return (
-      <AdminParticipationReport
-        key={competition.id}
-        competitionId={competition.id}
-        onBack={() => changeTab('Overview')}
-      />
-    );
   }
   return (
     <>
@@ -751,9 +741,14 @@ function AdminCompetitionDetail({
             </div>
           )}
         </div>
-        <button className="secondary-button" onClick={() => setEditOpen(true)}>
-          Edit competition
-        </button>
+        <div className="admin-competition-actions">
+          {competition.status === 'Ended' && (
+            <ParticipationReportButton key={competition.id} competitionId={competition.id} />
+          )}
+          <button className="secondary-button" onClick={() => setEditOpen(true)}>
+            Edit competition
+          </button>
+        </div>
       </div>
       <div className="detail-tabs">
         {tabs.map((item) => (
@@ -770,11 +765,6 @@ function AdminCompetitionDetail({
           </button>
         ))}
       </div>
-      {tab === 'Overview' && competition.status === 'Ended' && (
-        <button className="primary-button admin-report-cta" onClick={() => changeTab('Report')}>
-          View participation report
-        </button>
-      )}
       {tab === 'Overview' && (
         <CompetitionOverview
           key={competition.id}

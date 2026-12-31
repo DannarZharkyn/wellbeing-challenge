@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { AdminParticipationReport } from '../admin/participation-report';
+import { ParticipationReportButton } from '../admin/participation-report-button';
 import type { ParticipationReport } from '../../lib/participation-report';
 
 const sample: ParticipationReport = {
@@ -100,31 +99,23 @@ const sample: ParticipationReport = {
 };
 
 export function ReportPreview() {
-  const [showReport, setShowReport] = useState(false);
   return (
     <main className="admin-main">
       <div className="admin-content">
         <p>Local preview · Fictional data</p>
-        {showReport ? (
-          <AdminParticipationReport
-            competitionId="report-preview"
-            initialReport={sample}
-            onBack={() => setShowReport(false)}
-          />
-        ) : (
-          <>
-            <div className="admin-detail-heading">
-              <div>
-                <span className="large-status ended">Ended</span>
-                <h1>{sample.name}</h1>
-                <p>Group competition · Oct 5 to Oct 18, 2026</p>
-              </div>
-            </div>
-            <button className="primary-button admin-report-cta" onClick={() => setShowReport(true)}>
-              View participation report
+        <div className="admin-detail-heading">
+          <div>
+            <span className="large-status ended">Ended</span>
+            <h1>{sample.name}</h1>
+            <p>Group competition · Oct 5 to Oct 18, 2026</p>
+          </div>
+          <div className="admin-competition-actions">
+            <ParticipationReportButton competitionId="report-preview" sampleReport={sample} />
+            <button className="secondary-button" disabled>
+              Edit competition
             </button>
-          </>
-        )}
+          </div>
+        </div>
       </div>
     </main>
   );
